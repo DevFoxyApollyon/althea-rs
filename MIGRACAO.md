@@ -21,7 +21,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 1 | API da gamemode | ✅ contrato igual ao Node |
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
 | 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); Corrigir dados, Abrir Ticket e avaliação do atendimento também; falta: Aceitar da Cadeia Staff e refazer a punição na fila ao corrigir (ponte, etapa 7), Finalizar (etapa 4). Pronto quando: denúncia completa num servidor de teste |
-| 4 | Auto-finalizador e exportação HTML/ZIP | 🟡 4a feita: botão Finalizar (HTML, ZIP em partes, Cloud e Backup, DM, tranca tópico e espelhos); falta 4b: auto-finalizador. Pronto quando: denúncia exporta e fecha |
+| 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node |
@@ -84,7 +84,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [ ] `jobs/Limparcontasduplicadas.js` ⏳
 - [ ] `jobs/alertaGamemode.js` ⏳
-- [ ] `jobs/autoFinalizador.js` ⏳
+- [x] `jobs/autoFinalizador.js` ✅ (`auto_finalizador.rs`; Saúde do site e checagem de memória na etapa 9)
 - [ ] `jobs/avisoReivindicacao.js` ⏳
 - [ ] `jobs/backupBanco.js` ⏳
 - [ ] `jobs/nicknamePoller.js` ⏳
@@ -249,7 +249,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/advancedMonitoring.js` ⏳
 - [ ] `utils/agendador.js` ⏳
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
-- [ ] `utils/arquivosTemp.js` 🟡 pasta, download e ZIP ✅; `limparTempAntigos` com o auto-finalizador
+- [x] `utils/arquivosTemp.js` ✅
 - [x] `utils/atualizarStatus.js` ✅ (texto conferido com o Node)
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
 - [ ] `utils/avisoResposta.js` ⏳
@@ -268,7 +268,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/feedback.js` ✅ (`comandos/denuncia_extras.rs`)
 - [ ] `utils/garantirDependencias.js` ⏳
 - [ ] `utils/historicoPainel.js` ⏳
-- [ ] `utils/htmlFinalizador.js` ⏳
+- [x] `utils/htmlFinalizador.js` ✅ (usa o mesmo HTML do botão Finalizar)
 - [ ] `utils/logger.js` ⏳
 - [ ] `utils/memoria.js` ⏳
 - [x] `utils/nickUtils.js` ✅ `util.rs`

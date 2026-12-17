@@ -354,7 +354,7 @@ fn hora_pt_br(m: &Message) -> String {
     )
 }
 
-fn texto(d: &Document, campo: &str) -> String {
+pub(crate) fn texto(d: &Document, campo: &str) -> String {
     match d.get(campo) {
         Some(Bson::String(s)) => s.clone(),
         Some(Bson::Null) | None => String::new(),
@@ -363,7 +363,7 @@ fn texto(d: &Document, campo: &str) -> String {
 }
 
 /// `String(x)` do JS para campos que podem faltar.
-fn texto_js(d: &Document, campo: &str) -> String {
+pub(crate) fn texto_js(d: &Document, campo: &str) -> String {
     match d.get(campo) {
         Some(Bson::String(s)) => s.clone(),
         Some(Bson::Null) => "null".into(),
@@ -683,7 +683,11 @@ pub fn gerar_html(x: &DadosDoHtml<'_>, relativo: bool) -> String {
 }
 
 /// Nome, cor e cargo mais alto de quem escreveu (`getHighestRole`, `displayName`).
-async fn autores(ctx: &Context, guild: GuildId, mensagens: &[Message]) -> HashMap<u64, Autor> {
+pub(crate) async fn autores(
+    ctx: &Context,
+    guild: GuildId,
+    mensagens: &[Message],
+) -> HashMap<u64, Autor> {
     let mut mapa = HashMap::new();
     for m in mensagens {
         let id = m.author.id.get();
@@ -809,7 +813,7 @@ fn motivo_da_falha(codigo: Option<isize>, erro: &serenity::Error) -> String {
     }
 }
 
-fn codigo(erro: &serenity::Error) -> Option<isize> {
+pub(crate) fn codigo(erro: &serenity::Error) -> Option<isize> {
     match erro {
         serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(r)) => Some(r.error.code),
         _ => None,

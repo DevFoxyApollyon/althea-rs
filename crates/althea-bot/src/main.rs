@@ -5,6 +5,7 @@
 // O documento da denúncia tem muitos campos para o `doc!`.
 #![recursion_limit = "256"]
 
+mod auto_finalizador;
 mod banco;
 mod comandos;
 mod config;
@@ -209,6 +210,7 @@ async fn eventos(
     let dados: &'static Dados = framework.user_data;
     match evento {
         serenity::FullEvent::Ready { data_about_bot } => {
+            auto_finalizador::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,
