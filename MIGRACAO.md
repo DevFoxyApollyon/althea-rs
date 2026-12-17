@@ -75,7 +75,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `commands/painel.js` ✅ (`comandos/painel.rs`: /painel e !painel, menu, formulários e histórico)
 - [ ] `commands/ponte.js` ⏳
 - [ ] `commands/ponteGamemode.js` ⏳
-- [ ] `commands/provaStaff.js` 🟡 `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar (manda ao jogo), Recusar, recusa pela Cadeia Staff e `/tempban`; falta `atualizarProvasForaDaTabela`
+- [ ] `commands/provaStaff.js` 🟡 `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar (manda ao jogo), Recusar, recusa pela Cadeia Staff, `/tempban` e `atualizarProvasForaDaTabela`
 - [x] `commands/rank.js` ✅ (`comandos/rank.rs`)
 - [ ] `commands/slash.js` ⏳
 - [x] `commands/status.js` ✅ `althea-bot/src/comandos/status.rs` (sem cache e sem heap, que não existem em Rust)

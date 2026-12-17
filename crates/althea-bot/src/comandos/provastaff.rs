@@ -1109,6 +1109,115 @@ pub async fn recusar_na_cadeia(
     r.dizer("❌ Recusada na Cadeia Staff.").await;
 }
 
+/// Registros antigos ainda pendentes podem ter o texto anterior.
+const TEXTOS_FORA: [&str; 2] = [
+    motivos::FORA_DA_TABELA,
+    "Motivo fora da tabela: o responsável confere no aceite",
+];
+
+/// `trocarFora`: troca "fora da tabela" pela punição só na linha da punição.
+pub fn trocar_fora(texto: &str, punicao: &str) -> String {
+    TEXTOS_FORA.iter().fold(texto.to_owned(), |t, fora| {
+        t.replacen(
+            &format!("Punição: {fora}"),
+            &format!("Punição: {punicao}"),
+            1,
+        )
+        .replacen(
+            &format!("Punição:** {fora}"),
+            &format!("Punição:** {punicao}"),
+            1,
+        )
+    })
+}
+
+/// `atualizarProvasForaDaTabela`: motivo novo cadastrado; os registros pendentes que
+/// estavam fora da tabela ganham a punição na mensagem e no resumo do tópico.
+pub async fn atualizar_provas_fora_da_tabela(
+    ctx: &Context,
+    dados: &Dados,
+    tabela: &[motivos::Item],
+) -> usize {
+    let col = dados.banco.principal("denunciastaffs");
+    let pendentes: Vec<Document> = match col
+        .find(doc! { "status": "pendente", "punicao": { "$in": TEXTOS_FORA.to_vec() } })
+        .limit(200)
+        .await
+    {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => return 0,
+    };
+    let eu = ctx.cache.current_user().id;
+    let mut atualizadas = 0;
+    for d in pendentes {
+        let regra = motivos::classificar(d.get_str("motivo").unwrap_or_default(), tabela);
+        if regra.regra.is_empty() {
+            continue;
+        }
+        let punicao = motivos::punicao_do_motivo(&regra);
+        let mudou = col
+            .update_one(
+                doc! { "_id": d.get("_id").cloned().unwrap_or(Bson::Null), "status": "pendente", "punicao": { "$in": TEXTOS_FORA.to_vec() } },
+                doc! { "$set": { "punicao": &punicao } },
+            )
+            .await
+            .is_ok_and(|r| r.modified_count > 0);
+        if !mudou {
+            continue;
+        }
+        atualizadas += 1;
+        let editar = async |canal: ChannelId, msg: Message| {
+            let novo = trocar_fora(&msg.content, &punicao);
+            if novo != msg.content {
+                let _ = canal
+                    .edit_message(
+                        &ctx.http,
+                        msg.id,
+                        EditMessage::new()
+                            .content(novo)
+                            .allowed_mentions(CreateAllowedMentions::new()),
+                    )
+                    .await;
+            }
+        };
+        let id = |k: &str| {
+            d.get_str(k)
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+                .filter(|n| *n != 0)
+        };
+        if let (Some(c), Some(m)) = (id("channelId"), id("messageId"))
+            && let Ok(msg) = ChannelId::new(c)
+                .message(&ctx.http, MessageId::new(m))
+                .await
+        {
+            editar(ChannelId::new(c), msg).await;
+        }
+        // Primeira mensagem do tópico (o resumo com a punição).
+        if let Some(t) = id("threadId") {
+            let topico = ChannelId::new(t);
+            let resumo = topico
+                .messages(
+                    &ctx.http,
+                    serenity::GetMessages::new()
+                        .after(MessageId::new(1))
+                        .limit(5),
+                )
+                .await
+                .ok()
+                .and_then(|lista| {
+                    lista.into_iter().find(|m| {
+                        m.author.id == eu && trocar_fora(&m.content, &punicao) != m.content
+                    })
+                });
+            if let Some(m) = resumo {
+                editar(topico, m).await;
+            }
+        }
+    }
+    atualizadas
+}
+
 // ---------- ponte: aceite das provas e /tempban ----------
 
 /// `resultadoNoJogo`: texto do resultado conforme o que a ponte respondeu.
@@ -1671,5 +1780,19 @@ mod testes {
         assert_eq!(campos.len(), 5);
         assert_eq!(campos[3]["components"][0]["custom_id"], "link");
         assert_eq!(campos[4]["type"], 18);
+    }
+
+    #[test]
+    fn troca_so_a_linha_da_punicao() {
+        let t = "➥ Motivo: Fora da tabela\n➥ Punição: Fora da tabela";
+        assert_eq!(
+            trocar_fora(t, "Ban de 3 dias"),
+            "➥ Motivo: Fora da tabela\n➥ Punição: Ban de 3 dias"
+        );
+        assert_eq!(
+            trocar_fora("> **Punição:** Fora da tabela", "Neutro"),
+            "> **Punição:** Neutro"
+        );
+        assert_eq!(trocar_fora("x", "y"), "x");
     }
 }

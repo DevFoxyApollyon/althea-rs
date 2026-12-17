@@ -698,7 +698,14 @@ async fn salvar_cadastro(ctx: &Context, dados: &Dados, m: &ModalInteraction) {
         nome: format!("{} (motivos)", staff.nome),
     };
     let enviadas = super::punicao::reclassificar_fila(ctx, dados, &tabela, Some(&como)).await;
-    // As provas da staff paradas por motivo fora da tabela são atualizadas na 7d.
+    let provas =
+        crate::comandos::provastaff::atualizar_provas_fora_da_tabela(ctx, dados, &tabela).await;
+    if provas > 0 {
+        tracing::info!(
+            provas,
+            "provas da staff pendentes ganharam a punição do motivo novo"
+        );
+    }
     let atual = match dados.banco.secundaria("pontepunicoes") {
         Some(col) => col.find_one(doc! { "_id": pid }).await.ok().flatten(),
         None => None,
