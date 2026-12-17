@@ -19,6 +19,11 @@ mod isentos;
 mod membros;
 mod mensagens;
 mod motivos;
+#[allow(
+    dead_code,
+    reason = "etapa 7 em andamento: usado pelo aceite e pelo envio ao jogo"
+)]
+mod ponte;
 mod ranking_diario;
 mod servidor;
 mod strikes;

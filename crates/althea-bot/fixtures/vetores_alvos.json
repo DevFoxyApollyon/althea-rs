@@ -1,0 +1,693 @@
+[
+ {
+  "motivo": "RUSH+Saav (1267697) + RUSH (1200445+1263958)",
+  "acusadoId": "1267697+1200445+1263958",
+  "porAcusado": {
+   "1200445": "RUSH",
+   "1263958": "RUSH",
+   "1267697": "RUSH+Saav"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1267697",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivo": "RUSH+Saav",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1200445",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "RUSH",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1263958",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "RUSH",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "RUSH+Saav (1267697) + RUSH (1200445+1263958)",
+  "sufixo": "RUSH+Saav (1267697) + RUSH (1200445+1263958) [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "Dm 517416 / 520817 Kos",
+  "acusadoId": "517416+520817",
+  "porAcusado": {
+   "517416": "Dm",
+   "520817": "Kos"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "517416",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivo": "Dm",
+    "sugestao": ""
+   },
+   {
+    "contaId": "520817",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "KOS: Banimento de 5 dias + 1 aviso",
+    "motivo": "Kos",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "Dm 517416 / 520817 Kos",
+  "sufixo": "Dm 517416 / 520817 Kos [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "1921(saav rush)",
+  "acusadoId": "1921",
+  "porAcusado": {
+   "1921": "saav rush"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1921",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivo": "saav rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "1921(saav rush)",
+  "sufixo": "1921(saav rush) [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "(1921 saav rush",
+  "acusadoId": "1921",
+  "porAcusado": {
+   "1921": "saav rush"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1921",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivo": "saav rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "(1921 saav rush",
+  "sufixo": "(1921 saav rush [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "1921 saav rush",
+  "acusadoId": "1921",
+  "porAcusado": {
+   "1921": "saav rush"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1921",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivo": "saav rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "1921 saav rush",
+  "sufixo": "1921 saav rush [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "1039 saav + rush + 1921 +saav",
+  "acusadoId": "1039+1921",
+  "porAcusado": {
+   "1039": "saav + rush",
+   "1921": "saav"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1039",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivo": "saav + rush",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1921",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "1039 saav + rush + 1921 +saav",
+  "sufixo": "1039 saav + rush + 1921 +saav [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "1001 saav e os demais DM",
+  "acusadoId": "1001+1002+1003",
+  "porAcusado": {
+   "1001": "saav",
+   "1002": "DM",
+   "1003": "DM"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1001",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1002",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivo": "DM",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1003",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivo": "DM",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "1001 saav e os demais DM",
+  "sufixo": "1001 saav e os demais DM [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "VDM, Rush + Saav de ambos e Slide do 1267835",
+  "acusadoId": "1267835+1267836",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1267835",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 7,
+    "avisos": 3,
+    "regra": "SAAV + RUSH + VDM",
+    "motivo": "VDM, Rush + Saav de ambos e Slide do 1267835",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1267836",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 7,
+    "avisos": 3,
+    "regra": "SAAV + RUSH + VDM",
+    "motivo": "VDM, Rush + Saav de ambos e Slide do 1267835",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "VDM, Rush + Saav de ambos e Slide do 1267835",
+  "sufixo": "VDM, Rush + Saav de ambos e Slide do 1267835 [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "{2216309+2008579 rpftw} {2014105 saav+cs}",
+  "acusadoId": "2216309+2008579+2014105",
+  "porAcusado": {
+   "2008579": "rpftw",
+   "2014105": "saav+cs",
+   "2216309": "rpftw"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "2216309",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "rpftw",
+    "sugestao": ""
+   },
+   {
+    "contaId": "2008579",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "rpftw",
+    "sugestao": ""
+   },
+   {
+    "contaId": "2014105",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav+cs",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "2216309+2008579 rpftw 2014105 saav+cs",
+  "sufixo": "2216309+2008579 rpftw 2014105 saav+cs [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "678 quebra de regra",
+  "acusadoId": "878+61",
+  "porAcusado": {},
+  "fora": [
+   "678"
+  ],
+  "alvos": [
+   {
+    "contaId": "878",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": ""
+   },
+   {
+    "contaId": "61",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": ""
+   }
+  ],
+  "limpo": "678 quebra de regra",
+  "sufixo": "678 quebra de regra [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "saav 10 rush 20",
+  "acusadoId": "10+20",
+  "porAcusado": {
+   "10": "saav",
+   "20": "rush"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "10",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav",
+    "sugestao": ""
+   },
+   {
+    "contaId": "20",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "saav 10 rush 20",
+  "sufixo": "saav 10 rush 20 [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "10 saav 20 rush",
+  "acusadoId": "10+20",
+  "porAcusado": {
+   "10": "saav",
+   "20": "rush"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "10",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav",
+    "sugestao": ""
+   },
+   {
+    "contaId": "20",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "10 saav 20 rush",
+  "sufixo": "10 saav 20 rush [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "DM 30 dias",
+  "acusadoId": "1234",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1234",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivo": "DM 30 dias",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "DM 30 dias",
+  "sufixo": "DM 30 dias [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "Saaav",
+  "acusadoId": "555",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "555",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "Saaav",
+    "sugestao": "SAAV"
+   }
+  ],
+  "limpo": "Saaav",
+  "sufixo": "Saaav [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "rusch",
+  "acusadoId": "555",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "555",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "rusch",
+    "sugestao": "RUSH"
+   }
+  ],
+  "limpo": "rusch",
+  "sufixo": "rusch [DC]",
+  "sugestao": "RUSH"
+ },
+ {
+  "motivo": "money farn",
+  "acusadoId": "555",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "555",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "money farn",
+    "sugestao": "MONEY FARM"
+   }
+  ],
+  "limpo": "money farn",
+  "sufixo": "money farn [DC]",
+  "sugestao": "MONEY FARM"
+ },
+ {
+  "motivo": "mute já dado no jogo",
+  "acusadoId": "1234",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1234",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "mute já dado no jogo",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "mute já dado no jogo",
+  "sufixo": "mute já dado no jogo [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "zaralho",
+  "acusadoId": "Fulano_Tal+1234",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "",
+    "nick": "Fulano_Tal",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "zaralho",
+    "sugestao": ""
+   },
+   {
+    "contaId": "1234",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "zaralho",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "zaralho",
+  "sufixo": "zaralho [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "",
+  "acusadoId": "1234",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1234",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "",
+  "sufixo": "[DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "saav (1234) e o resto rush",
+  "acusadoId": "1234+999+888",
+  "porAcusado": {
+   "888": "rush",
+   "999": "rush",
+   "1234": "saav"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "1234",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "SAAV: Banimento de 3 dias + 1 aviso",
+    "motivo": "saav",
+    "sugestao": ""
+   },
+   {
+    "contaId": "999",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "rush",
+    "sugestao": ""
+   },
+   {
+    "contaId": "888",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "rush",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "saav (1234) e o resto rush",
+  "sufixo": "saav (1234) e o resto rush [DC]",
+  "sugestao": "SAAV"
+ },
+ {
+  "motivo": "/rush {cor}\nlinha",
+  "acusadoId": "4321",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "4321",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "RUSH: Banimento de 3 dias + 1 aviso",
+    "motivo": "rush cor linha",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "rush cor linha",
+  "sufixo": "rush cor linha [DC]",
+  "sugestao": "RUSH"
+ },
+ {
+  "motivo": "RDM 120 min",
+  "acusadoId": "7777",
+  "porAcusado": {},
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "7777",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "RDM 120 min",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "RDM 120 min",
+  "sufixo": "RDM 120 min [DC]",
+  "sugestao": null
+ },
+ {
+  "motivo": "Dm 517416 | 520817 Kos ; 999 cs",
+  "acusadoId": "517416+520817+999",
+  "porAcusado": {
+   "999": "cs",
+   "517416": "Dm",
+   "520817": "Kos"
+  },
+  "fora": [],
+  "alvos": [
+   {
+    "contaId": "517416",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivo": "Dm",
+    "sugestao": ""
+   },
+   {
+    "contaId": "520817",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "KOS: Banimento de 5 dias + 1 aviso",
+    "motivo": "Kos",
+    "sugestao": ""
+   },
+   {
+    "contaId": "999",
+    "nick": "",
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivo": "cs",
+    "sugestao": ""
+   }
+  ],
+  "limpo": "Dm 517416 | 520817 Kos ; 999 cs",
+  "sufixo": "Dm 517416 | 520817 Kos ; 999 cs [DC]",
+  "sugestao": null
+ }
+]
