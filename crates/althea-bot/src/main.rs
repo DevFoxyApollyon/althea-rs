@@ -250,6 +250,7 @@ async fn eventos(
             ranking_diario::iniciar(ctx.clone(), dados);
             membros::iniciar(ctx.clone(), dados);
             espelhos::iniciar(ctx.clone(), dados);
+            ponte::eventos::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,

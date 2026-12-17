@@ -3,6 +3,7 @@
 pub mod alvos;
 pub mod aviso;
 pub mod botoes;
+pub mod eventos;
 pub mod gm;
 pub mod organizacao;
 pub mod punicao;
