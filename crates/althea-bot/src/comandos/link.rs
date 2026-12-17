@@ -88,7 +88,7 @@ pub fn texto(guild: u64, d: &Document) -> String {
     linhas.join("\n")
 }
 
-/// Achar denúncia pelo link do tópico
+/// Pega o link de um tópico de denúncia e devolve o link da mensagem principal.
 #[poise::command(slash_command, guild_only, rename = "link")]
 pub async fn link(ctx: Contexto<'_>) -> Result<(), Erro> {
     let Some(guild) = ctx.guild_id() else {

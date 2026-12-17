@@ -325,3 +325,35 @@ mod testes_horario {
         assert_eq!(proximo_horario_ms(em, 23, 55, false), em + 86_400_000);
     }
 }
+
+/// `adicionarMeses` de `utils/retencaoDados.js` (horário de Brasília): o mesmo dia
+/// `meses` depois; dia que não existe no mês de destino vira o último dia dele.
+pub fn adicionar_meses_ms(agora_ms: i64, meses: i64) -> i64 {
+    const DIA: i64 = 86_400_000;
+    let local = agora_ms - 3 * 3_600_000;
+    let dias = local.div_euclid(DIA);
+    let resto = local.rem_euclid(DIA);
+    let (a, m, d) = civil_de_dias(dias);
+    let total = a * 12 + i64::from(m) - 1 + meses;
+    let (na, nm) = (total.div_euclid(12), (total.rem_euclid(12) + 1) as u32);
+    let proximo = if nm == 12 { (na + 1, 1) } else { (na, nm + 1) };
+    let ultimo = (dias_de_civil(proximo.0, proximo.1, 1) - dias_de_civil(na, nm, 1)) as u32;
+    let novo = dias_de_civil(na, nm, d.min(ultimo));
+    novo * DIA + resto + 3 * 3_600_000
+}
+
+#[cfg(test)]
+mod testes_meses {
+    use super::*;
+
+    #[test]
+    fn seis_meses_depois() {
+        // 31/08/2026 12:00 em Brasília → 28/02/2027 12:00.
+        let base = dias_de_civil(2026, 8, 31) * 86_400_000 + 15 * 3_600_000;
+        let alvo = dias_de_civil(2027, 2, 28) * 86_400_000 + 15 * 3_600_000;
+        assert_eq!(adicionar_meses_ms(base, 6), alvo);
+        let base = dias_de_civil(2026, 12, 17) * 86_400_000 + 2 * 3_600_000;
+        let alvo = dias_de_civil(2027, 6, 17) * 86_400_000 + 2 * 3_600_000;
+        assert_eq!(adicionar_meses_ms(base, 6), alvo);
+    }
+}

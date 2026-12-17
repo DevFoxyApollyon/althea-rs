@@ -56,7 +56,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `Handlers/exportDenuncia.js` ✅ (`comandos/finalizar.rs`)
 - [ ] `Handlers/handlerStatusButton.js` ⏳
 - [ ] `Handlers/interactionEvents.js` ⏳
-- [ ] `Handlers/interactionHandler.js` ⏳
+- [ ] `Handlers/interactionHandler.js` 🟡 roteamento em `main.rs` (denúncia, status, provas, /link, painel); falta a parte da ponte (etapa 7)
 - [x] `Handlers/leiaAvisoHandler.js` ✅ aviso no fim do canal (`denuncia_envio.rs`)
 - [x] `Handlers/memberEvents.js` ✅ (`membros.rs`: apelido, apelido de volta ao entrar, bloqueio de quem tira o dono)
 - [x] `Handlers/messageDeleteHandler.js` ✅ (`apagadas.rs`; as mensagens dos canais de denúncia ficam guardadas por 30 minutos, como o cache do Node)
@@ -72,7 +72,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `commands/denuncia.js` ✅ `comandos/denuncia.rs` e `denuncia_envio.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile, formulário com anexos (lido cru, ver `formulario.rs`), envio completo (tópico privado ou público, espelhos, anexos, motivo crítico, denúncias em massa, DM ao acusado, aviso no fim do canal), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta só `liberarTopicosPrivadosNoServidor` ao ligar e ao salvar o painel (etapa 6)
 - [ ] `commands/desbanir.js` ⏳
 - [x] `commands/link.js` ✅ (`comandos/link.rs`)
-- [ ] `commands/painel.js` ⏳
+- [x] `commands/painel.js` ✅ (`comandos/painel.rs`: /painel e !painel, menu, formulários e histórico)
 - [ ] `commands/ponte.js` ⏳
 - [ ] `commands/ponteGamemode.js` ⏳
 - [ ] `commands/provaStaff.js` 🟡 `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar, Recusar e recusa pela Cadeia Staff; falta `/tempban` e mandar o aceite ao jogo (etapa 7)
@@ -206,7 +206,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/AcessoCaso.js` ⏳
 - [ ] `models/AvisoSite.js` ⏳
 - [ ] `models/BatimentoBot.js` ⏳
-- [ ] `models/BloqueioBot.js` ⏳
+- [x] `models/BloqueioBot.js` ✅ (`bloqueio.rs`)
 - [ ] `models/ChatBanimento.js` ⏳
 - [ ] `models/ChatFixada.js` ⏳
 - [ ] `models/ChatMensagem.js` ⏳
@@ -219,13 +219,13 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/Denuncia.js` 🟡 criação igual ao mongoose (padrões, +45 dias, createdAt). Os avisos ao site em tempo real (`eventosDenuncia`) vêm com o site (etapa 8)
 - [ ] `models/DenunciaMensagem.js` 🟡 registro das mensagens iniciais
 - [ ] `models/DenunciaStaff.js` ⏳
-- [ ] `models/GlobalConfig.js` ⏳
+- [ ] `models/GlobalConfig.js` 🟡 isentos e tabela de motivos; o resto vem com a ponte
 - [ ] `models/InscricaoPush.js` ⏳
 - [ ] `models/LoginSite.js` ⏳
 - [ ] `models/MetaStaff.js` ⏳
 - [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
 - [ ] `models/NotaInterna.js` ⏳
-- [ ] `models/PainelHistorico.js` ⏳
+- [x] `models/PainelHistorico.js` ✅ (gravado pelo /painel; o site lê na etapa 8)
 - [ ] `models/PonteAcessoAdmin.js` ⏳
 - [ ] `models/PonteCodigo.js` ⏳
 - [ ] `models/PonteConexaoGm.js` ⏳
@@ -267,7 +267,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/exportUtils.js` ✅
 - [x] `utils/feedback.js` ✅ (`comandos/denuncia_extras.rs`)
 - [ ] `utils/garantirDependencias.js` ⏳
-- [ ] `utils/historicoPainel.js` ⏳
+- [ ] `utils/historicoPainel.js` 🟡 `registrarAlteracao` e `diferencas` no `painel.rs`; `ultimasAlteracoes` vem com o site
 - [x] `utils/htmlFinalizador.js` ✅ (usa o mesmo HTML do botão Finalizar)
 - [ ] `utils/logger.js` ⏳
 - [ ] `utils/memoria.js` ⏳
@@ -287,7 +287,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/strikeWords.js` ✅ (`strikes.rs`)
 - [ ] `utils/testesObrigatorios.js` ⏳
 - [x] `utils/userSyncAndNotify.js` ✅ DM ao acusado e troca de apelido (`membros.rs`)
-- [ ] `utils/usuariosIsentos.js` 🟡 leitura em `isentos.rs`; salvar vem com o painel (etapa 6)
+- [x] `utils/usuariosIsentos.js` ✅ `isentos.rs` (ler, normalizar e salvar)
 - [x] `utils/validacaoDenuncia.js` ✅ `validacao.rs`, conferido contra o Node em 62 textos (fixtures/vetores_validacao_denuncia.json)
 - [x] `utils/youtubeUtils.js` ✅ (`validacao.rs` e `mensagens.rs`)
 - [x] `utils/zip.js` ✅ (crate zip, mesmos formatos guardados sem compressão)

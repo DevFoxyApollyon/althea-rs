@@ -72,7 +72,6 @@ impl Banco {
         Ok(config)
     }
 
-    #[allow(dead_code, reason = "usado pelo painel na etapa 6")]
     pub fn invalidar_config(&self, guild_id: u64) {
         self.cache.invalidar(guild_id);
     }

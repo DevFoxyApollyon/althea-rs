@@ -359,6 +359,20 @@ async fn eventos(
                 dados.metricas().erro(Instant::now());
                 tracing::warn!(%erro, modal = %m.data.custom_id, "formulário das provas da staff falhou");
             }
+            if let serenity::Interaction::Component(c) = interaction
+                && c.data.custom_id == comandos::painel::MENU
+                && let Err(erro) = comandos::painel::menu_escolhido(ctx, dados, c).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, "menu do painel falhou");
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && comandos::painel::e_modal(&m.data.custom_id)
+                && let Err(erro) = comandos::painel::modal(ctx, dados, m).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, modal = %m.data.custom_id, "formulário do painel falhou");
+            }
             if let serenity::Interaction::Modal(m) = interaction
                 && m.data.custom_id == comandos::link::MODAL_LINK
                 && let Err(erro) = comandos::link::modal(ctx, dados, m).await
