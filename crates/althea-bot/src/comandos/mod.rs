@@ -4,6 +4,7 @@ pub mod denuncia;
 pub mod denuncia_envio;
 pub mod denuncia_extras;
 pub mod finalizar;
+pub mod rank;
 pub mod status;
 pub mod status_denuncia;
 
@@ -11,5 +12,10 @@ use crate::estado::{Dados, Erro};
 
 /// Todos os comandos já portados, na ordem do `commands/slash.js` do Node.
 pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
-    vec![status::status(), denuncia::denuncia()]
+    vec![
+        status::status(),
+        denuncia::denuncia(),
+        rank::rank(),
+        rank::rank_prefixo(),
+    ]
 }

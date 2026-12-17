@@ -167,6 +167,32 @@ pub fn numero_da_semana(agora_ms: i64) -> i64 {
     (dias + 1 + 6).div_euclid(7)
 }
 
+/// Meia-noite de hoje em Brasília, em ms.
+pub fn inicio_do_dia_ms(agora_ms: i64) -> i64 {
+    let local = agora_ms - 3 * 3_600_000;
+    local.div_euclid(86_400_000) * 86_400_000 + 3 * 3_600_000
+}
+
+/// Dia 1º do mês, 00:00 em Brasília, em ms.
+pub fn inicio_do_mes_ms(agora_ms: i64) -> i64 {
+    let local = agora_ms - 3 * 3_600_000;
+    let (a, m, _) = civil_de_dias(local.div_euclid(86_400_000));
+    dias_de_civil(a, m, 1) * 86_400_000 + 3 * 3_600_000
+}
+
+/// Segunda-feira 00:00 em Brasília (`getWeekDates`), em ms.
+pub fn inicio_da_semana_segunda_ms(agora_ms: i64) -> i64 {
+    let local = agora_ms - 3 * 3_600_000;
+    let dia = local.div_euclid(86_400_000);
+    let desde_segunda = (dia + 3).rem_euclid(7);
+    (dia - desde_segunda) * 86_400_000 + 3 * 3_600_000
+}
+
+/// `formatDateBR` de um instante em ms.
+pub fn data_brasilia_ms(ms: i64) -> String {
+    data_brasilia(std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0) as u64))
+}
+
 /// (ano, mês, dia) → dias desde 1970-01-01.
 fn dias_de_civil(a: i64, m: u32, d: u32) -> i64 {
     let a = if m <= 2 { a - 1 } else { a };
@@ -253,5 +279,15 @@ mod testes {
         // Quarta 31/12/2025 23:00 em Brasília (02:00Z de 1º/1) ainda é 2025.
         assert_eq!(numero_da_semana(1_767_232_800_000), 53);
         assert_eq!(numero_da_semana(1_797_481_377_000), 51);
+    }
+
+    #[test]
+    fn inicios_em_brasilia() {
+        // Quinta 17/12/2026 01:22 em Brasília.
+        let t = 1_797_481_377_000;
+        assert_eq!(inicio_do_dia_ms(t), 1_797_476_400_000);
+        assert_eq!(inicio_do_mes_ms(t), 1_796_094_000_000);
+        assert_eq!(inicio_da_semana_segunda_ms(t), 1_797_217_200_000);
+        assert_eq!(data_brasilia_ms(t), "17/12/2026");
     }
 }
