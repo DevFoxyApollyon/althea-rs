@@ -242,6 +242,13 @@ async fn eventos(
         } => {
             mensagens::editada(ctx, dados, old_if_available.as_ref(), new.as_ref(), event).await;
         }
+        serenity::FullEvent::MessageDelete {
+            channel_id,
+            deleted_message_id,
+            guild_id,
+        } => {
+            mensagens::apagada(ctx, dados, *channel_id, *deleted_message_id, *guild_id).await;
+        }
         serenity::FullEvent::InteractionCreate { interaction } => {
             dados.contar_interacao();
             if let serenity::Interaction::Component(c) = interaction

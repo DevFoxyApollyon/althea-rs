@@ -71,7 +71,6 @@ impl Resposta {
         }
     }
 
-    #[allow(dead_code, reason = "usado pela análise automática (etapa 4)")]
     pub fn nenhuma(http: Arc<Http>) -> Self {
         Self {
             http,
@@ -173,6 +172,16 @@ impl Staff {
 
     fn tem(&self, cargo: Option<u64>) -> bool {
         cargo.is_some_and(|c| self.cargos.contains(&RoleId::new(c)))
+    }
+
+    /// De quem escreveu uma mensagem (cargos do membro parcial).
+    pub(crate) fn de_cargos(user: &serenity::User, cargos: Vec<RoleId>) -> Self {
+        Self {
+            id: user.id.get(),
+            tag: tag(user),
+            avatar: user.face(),
+            cargos,
+        }
     }
 
     fn de_membro(user: &serenity::User, membro: Option<&serenity::Member>) -> Self {
