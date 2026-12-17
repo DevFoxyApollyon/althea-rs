@@ -3,6 +3,7 @@
 pub mod denuncia;
 pub mod denuncia_envio;
 pub mod status;
+pub mod status_denuncia;
 
 use crate::estado::{Dados, Erro};
 

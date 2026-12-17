@@ -35,6 +35,10 @@ pub struct Dados {
     /// Última denúncia enviada por membro (espera entre denúncias).
     pub ultimas_denuncias: Mutex<HashMap<u64, Instant>>,
     pub dms: crate::dm::PausaDeDms,
+    /// Aceites com o formulário de punição aberto: staff → (denúncia, link da mensagem).
+    pub aceites_abertos: Mutex<HashMap<u64, (althea_mongo::bson::Document, String)>>,
+    /// Travas em memória do `sendOnce` (canal + começo do texto).
+    pub envios_unicos: std::sync::Arc<Mutex<std::collections::HashSet<String>>>,
     /// Cliente HTTP para fora do Discord (títulos do YouTube).
     pub http: reqwest::Client,
 }
@@ -115,6 +119,8 @@ impl Dados {
             suporte_bot_id,
             ultimas_denuncias: Mutex::new(HashMap::new()),
             dms: crate::dm::PausaDeDms::default(),
+            aceites_abertos: Mutex::new(HashMap::new()),
+            envios_unicos: std::sync::Arc::new(Mutex::new(std::collections::HashSet::new())),
             http: reqwest::Client::new(),
         }
     }

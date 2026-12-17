@@ -99,6 +99,85 @@ pub fn marca_discord(ms: i64, formato: char) -> String {
     format!("<t:{}:{formato}>", ms.div_euclid(1000))
 }
 
+/// `separarContas` (services/ponteSamp/validacao.js): "708579+8285", "1270101 CL" e afins
+/// viram a lista de contas, sem repetir.
+pub fn separar_contas(texto: &str) -> Vec<String> {
+    use std::sync::OnceLock;
+    static RE: OnceLock<[regex::Regex; 4]> = OnceLock::new();
+    let [teclas, figuras, rotulo, separador] = RE.get_or_init(|| {
+        [
+            regex::Regex::new(r"[0-9#*]\x{FE0F}?\x{20E3}").expect("regex"),
+            regex::Regex::new(r"[\p{Extended_Pictographic}\x{FE0F}\x{200D}]").expect("regex"),
+            regex::Regex::new(r"(?i)(?-u:\b)(?:ids?|contas?)(?-u:\b)\s*[:#-]?").expect("regex"),
+            regex::Regex::new(r"[+,;/|]+|\)\(").expect("regex"),
+        ]
+    });
+    let sem_emoji = figuras
+        .replace_all(&teclas.replace_all(texto, " "), " ")
+        .into_owned();
+    let sem_rotulo = rotulo.replace_all(&sem_emoji, " ").into_owned();
+    let limpar = |t: &str| -> String {
+        t.trim_start_matches(['#', ':', '.', '(', '-'])
+            .trim_end_matches(['#', ':', '.', ')', '-'])
+            .trim()
+            .to_owned()
+    };
+    let mut partes: Vec<String> = Vec::new();
+    for trecho in separador.split(&sem_rotulo) {
+        let palavras: Vec<String> = trecho
+            .split_whitespace()
+            .map(limpar)
+            .filter(|t| !t.is_empty() && !t.eq_ignore_ascii_case("e"))
+            .collect();
+        if palavras.len() == 1 {
+            partes.extend(palavras);
+        } else {
+            partes.extend(palavras.into_iter().filter(|t| {
+                (1..=9).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit())
+                    || t.contains('_')
+            }));
+        }
+    }
+    let mut unicas = Vec::new();
+    for p in partes {
+        if !unicas.contains(&p) {
+            unicas.push(p);
+        }
+    }
+    unicas
+}
+
+/// Início da semana em Brasília (domingo 00:00), como o `registrarAcaoModerador` do Node.
+pub fn inicio_da_semana_ms(agora_ms: i64) -> i64 {
+    let local = agora_ms - 3 * 3_600_000;
+    let dia = local.div_euclid(86_400_000);
+    // 1970-01-01 foi quinta (4).
+    let dia_da_semana = (dia + 4).rem_euclid(7);
+    (dia - dia_da_semana) * 86_400_000 + 3 * 3_600_000
+}
+
+/// `ModerationAction.getCurrentWeekNumber` (em Brasília).
+pub fn numero_da_semana(agora_ms: i64) -> i64 {
+    let local = agora_ms - 3 * 3_600_000;
+    let (ano, _, _) = civil_de_dias(local.div_euclid(86_400_000));
+    let jan1 = dias_de_civil(ano, 1, 1);
+    let dia_da_semana_jan1 = (jan1 + 4).rem_euclid(7);
+    let primeira = jan1 + (1 - dia_da_semana_jan1);
+    let dias = (local - primeira * 86_400_000).div_euclid(86_400_000);
+    (dias + 1 + 6).div_euclid(7)
+}
+
+/// (ano, mês, dia) → dias desde 1970-01-01.
+fn dias_de_civil(a: i64, m: u32, d: u32) -> i64 {
+    let a = if m <= 2 { a - 1 } else { a };
+    let era = a.div_euclid(400);
+    let yoe = a - era * 400;
+    let m = i64::from(m);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// Dias desde 1970-01-01 → (ano, mês, dia), algoritmo de Howard Hinnant.
 fn civil_de_dias(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -146,5 +225,33 @@ mod testes {
         let t = UNIX_EPOCH + Duration::from_secs(1_767_232_800);
         assert_eq!(data_brasilia(t), "31/12/2025");
         assert_eq!(marca_discord(1_500, 'R'), "<t:1:R>");
+    }
+
+    #[test]
+    fn separar_contas_igual_ao_node() {
+        let v: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/vetores_separar_contas.json"
+        )))
+        .expect("vetores");
+        for caso in v.as_array().expect("lista") {
+            let t = caso["t"].as_str().expect("texto");
+            let esperado: Vec<String> = caso["r"]
+                .as_array()
+                .expect("r")
+                .iter()
+                .map(|x| x.as_str().expect("str").to_owned())
+                .collect();
+            assert_eq!(separar_contas(t), esperado, "{t:?}");
+        }
+    }
+
+    #[test]
+    fn semana_em_brasilia() {
+        // Quinta 17/12/2026 01:22 em Brasília → domingo 13/12/2026 00:00 (03:00Z).
+        assert_eq!(inicio_da_semana_ms(1_797_481_377_000), 1_797_130_800_000);
+        // Quarta 31/12/2025 23:00 em Brasília (02:00Z de 1º/1) ainda é 2025.
+        assert_eq!(numero_da_semana(1_767_232_800_000), 53);
+        assert_eq!(numero_da_semana(1_797_481_377_000), 51);
     }
 }

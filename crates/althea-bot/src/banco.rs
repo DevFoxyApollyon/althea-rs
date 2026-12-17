@@ -77,17 +77,22 @@ impl Banco {
         self.cache.invalidar(guild_id);
     }
 
-    fn usuarios(&self) -> Option<mongodb::Collection<Document>> {
+    pub(crate) fn usuarios(&self) -> Option<mongodb::Collection<Document>> {
         self.secundario
             .as_ref()
             .map(|b| b.collection::<Document>("usuarios"))
     }
 
-    fn denuncias(&self) -> mongodb::Collection<Document> {
+    /// Uma coleção do banco principal pelo nome.
+    pub(crate) fn principal(&self, nome: &str) -> mongodb::Collection<Document> {
+        self.principal.collection::<Document>(nome)
+    }
+
+    pub(crate) fn denuncias(&self) -> mongodb::Collection<Document> {
         self.principal.collection::<Document>("denuncias")
     }
 
-    fn mensagens_das_denuncias(&self) -> Option<mongodb::Collection<Document>> {
+    pub(crate) fn mensagens_das_denuncias(&self) -> Option<mongodb::Collection<Document>> {
         self.secundario
             .as_ref()
             .map(|b| b.collection::<Document>("denunciamensagems"))

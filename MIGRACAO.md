@@ -20,7 +20,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 |---|---|---|
 | 1 | API da gamemode | ✅ contrato igual ao Node |
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
-| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a e 3b feitas (`/denuncia`, mensagem do canal, formulário, envio completo, consulta, entrar no tópico); falta 3c (Reivindicar, Analisar, Aceitar, Recusar, Add Player, Finalizar, Abrir Ticket). Pronto quando: denúncia completa num servidor de teste |
+| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); falta: Aceitar da Cadeia Staff (manda para a gamemode, etapa 7), Corrigir dados, Abrir Ticket e o menu de avaliação (só o menu foi portado; a nota vem depois), Finalizar (etapa 4). Pronto quando: denúncia completa num servidor de teste |
 | 4 | Auto-finalizador e exportação HTML/ZIP | denúncia exporta e fecha |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
@@ -51,7 +51,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Comandos e botões (Discord)
 
-- [ ] `Handlers/LogManager.js` ⏳
+- [x] `Handlers/LogManager.js` ✅ (`comandos/status_denuncia.rs`, `embed_de_log`)
 - [ ] `Handlers/corrigirHandler.js` ⏳
 - [ ] `Handlers/exportDenuncia.js` ⏳
 - [ ] `Handlers/handlerStatusButton.js` ⏳
@@ -62,12 +62,12 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `Handlers/messageDeleteHandler.js` ⏳
 - [ ] `Handlers/messageEvents.js` ⏳
 - [ ] `Handlers/ponteGamemode.js` ⏳
-- [ ] `Handlers/statusDenuncia/acoesStatus.js` ⏳
-- [ ] `Handlers/statusDenuncia/adicionarJogador.js` ⏳
-- [ ] `Handlers/statusDenuncia/botoesStatus.js` ⏳
-- [ ] `Handlers/statusDenuncia/mensagensStatus.js` ⏳
-- [ ] `Handlers/statusDenuncia/modalPunicao.js` ⏳
-- [ ] `Handlers/statusDenuncia/reivindicar.js` ⏳
+- [ ] `Handlers/statusDenuncia/acoesStatus.js` 🟡 Analisar, Recusar, `log_recusar_` ✅; `log_aceitar_` e recusa por mensagem/desfeita com a ponte (etapa 7)
+- [x] `Handlers/statusDenuncia/adicionarJogador.js` ✅
+- [x] `Handlers/statusDenuncia/botoesStatus.js` ✅
+- [x] `Handlers/statusDenuncia/mensagensStatus.js` ✅
+- [x] `Handlers/statusDenuncia/modalPunicao.js` ✅ (envio ao jogo no aceite vem com a ponte, etapa 7)
+- [x] `Handlers/statusDenuncia/reivindicar.js` ✅
 - [ ] `Handlers/ticketExterno.js` 🟡 o botão "Abrir Ticket" aparece; o clique vem na 3c
 - [x] `commands/denuncia.js` ✅ `comandos/denuncia.rs` e `denuncia_envio.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile, formulário com anexos (lido cru, ver `formulario.rs`), envio completo (tópico privado ou público, espelhos, anexos, motivo crítico, denúncias em massa, DM ao acusado, aviso no fim do canal), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta só `liberarTopicosPrivadosNoServidor` ao ligar e ao salvar o painel (etapa 6)
 - [ ] `commands/desbanir.js` ⏳
@@ -223,7 +223,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/InscricaoPush.js` ⏳
 - [ ] `models/LoginSite.js` ⏳
 - [ ] `models/MetaStaff.js` ⏳
-- [ ] `models/ModerationAction.js` ⏳
+- [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
 - [ ] `models/NotaInterna.js` ⏳
 - [ ] `models/PainelHistorico.js` ⏳
 - [ ] `models/PonteAcessoAdmin.js` ⏳
@@ -250,7 +250,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/agendador.js` ⏳
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
 - [ ] `utils/arquivosTemp.js` ⏳
-- [ ] `utils/atualizarStatus.js` ⏳
+- [x] `utils/atualizarStatus.js` ✅ (texto conferido com o Node)
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
 - [ ] `utils/avisoResposta.js` ⏳
 - [ ] `utils/batimento.js` ⏳
@@ -265,7 +265,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/esperas.js` ✅ `servidor.rs`
 - [ ] `utils/eventosDenuncia.js` ⏳
 - [ ] `utils/exportUtils.js` ⏳
-- [ ] `utils/feedback.js` ⏳
+- [ ] `utils/feedback.js` 🟡 menu inserir/remover ✅; nota, modal e envio aos canais pendentes
 - [ ] `utils/garantirDependencias.js` ⏳
 - [ ] `utils/historicoPainel.js` ⏳
 - [ ] `utils/htmlFinalizador.js` ⏳
