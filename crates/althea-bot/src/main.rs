@@ -401,6 +401,16 @@ async fn eventos(
                 ponte::editar::componente(ctx, dados, c).await;
             }
             if let serenity::Interaction::Modal(m) = interaction
+                && ponte::desbanir::e_modal(&m.data.custom_id)
+            {
+                ponte::desbanir::modal(ctx, dados, m).await;
+            }
+            if let serenity::Interaction::Component(c) = interaction
+                && ponte::desbanir::e_componente(&c.data.custom_id)
+            {
+                ponte::desbanir::componente(ctx, dados, c).await;
+            }
+            if let serenity::Interaction::Modal(m) = interaction
                 && senha::e_modal(&m.data.custom_id)
             {
                 senha::modal(ctx, dados, m).await;

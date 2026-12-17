@@ -383,7 +383,13 @@ async fn efeitos(
         )
         .await;
     }
-    // O aviso de desbanimento (/desbanir) vem com o /desbanir (7b).
+    let tipo = txt(pedido, "tipo");
+    if (tipo == "desbanir" || tipo == "soltar")
+        && txt(pedido, "status") != "aprovado"
+        && !pedido.get_bool("troca").unwrap_or(false)
+    {
+        super::desbanir::avisar_desbanimento(ctx, dados, pedido, d, &nome).await;
+    }
     let pid = pedido
         .get_object_id("_id")
         .map(|o| o.to_hex())

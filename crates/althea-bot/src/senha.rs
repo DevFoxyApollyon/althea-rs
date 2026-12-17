@@ -8,7 +8,7 @@
 use althea_mongo::bson::{Bson, DateTime, Document, doc};
 use poise::serenity_prelude as serenity;
 use serde_json::{Value, json};
-use serenity::{ComponentInteraction, Context, ModalInteraction};
+use serenity::{Context, ModalInteraction};
 
 use crate::estado::Dados;
 use crate::servidor::ConfigServidor;
@@ -198,45 +198,6 @@ pub async fn senha_do_jogo_liberada(
         || situacao(dados, user, DateTime::now().timestamp_millis())
             .await
             .0
-}
-
-/// `exigirSenhaDoJogo`: com a senha ligada e vencida, abre o formulário da senha e devolve
-/// false. Só serve antes de responder a interação (o formulário é a resposta).
-pub async fn exigir_senha_do_jogo(
-    ctx: &Context,
-    dados: &Dados,
-    c: &ComponentOuComando<'_>,
-    config: Option<&ConfigServidor>,
-) -> bool {
-    if !senha_ativa(config) {
-        return true;
-    }
-    let (liberado, tem) = situacao(dados, c.user, DateTime::now().timestamp_millis()).await;
-    if liberado {
-        return true;
-    }
-    let _ = ctx
-        .http
-        .create_interaction_response(c.id, c.token, &modal_da_senha(tem, "jogo", "0"), vec![])
-        .await;
-    false
-}
-
-/// O mínimo de uma interação para abrir o formulário da senha.
-pub struct ComponentOuComando<'a> {
-    pub id: serenity::InteractionId,
-    pub token: &'a str,
-    pub user: u64,
-}
-
-impl<'a> From<&'a ComponentInteraction> for ComponentOuComando<'a> {
-    fn from(c: &'a ComponentInteraction) -> Self {
-        Self {
-            id: c.id,
-            token: &c.token,
-            user: c.user.id.get(),
-        }
-    }
 }
 
 /// `apagarSenha`: esqueceu; na próxima vez a pessoa cria outra.

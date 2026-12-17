@@ -791,6 +791,75 @@ async fn editar_registro(ctx: &Context, d: &Document, status: &str, quem: u64) {
         .await;
 }
 
+/// `recusarDenuncia` do /desbanir para as provas da staff: marca recusada e atualiza o
+/// registro no canal.
+pub async fn recusar_pelo_desbanir(
+    ctx: &Context,
+    dados: &Dados,
+    user: &serenity::User,
+    member: Option<&serenity::Member>,
+    id: ObjectId,
+) -> bool {
+    let quem = member.map_or_else(|| user.name.clone(), |m| m.display_name().to_owned());
+    let Ok(Some(d)) = dados
+        .banco
+        .principal("denunciastaffs")
+        .find_one_and_update(
+            doc! { "_id": id, "status": { "$ne": "recusada" } },
+            doc! { "$set": { "status": "recusada", "decididoPor": { "id": user.id.to_string(), "nome": quem, "em": DateTime::now() } } },
+        )
+        .return_document(mongodb::options::ReturnDocument::After)
+        .await
+    else {
+        return false;
+    };
+    avisar_no_topico(
+        ctx,
+        &d,
+        &format!(
+            "❌ Provas recusadas por <@{}> (punição desfeita pelo /desbanir)",
+            user.id
+        ),
+    )
+    .await;
+    let canal = d
+        .get_str("channelId")
+        .ok()
+        .and_then(|c| c.parse::<u64>().ok())
+        .filter(|c| *c != 0);
+    let msg = d
+        .get_str("messageId")
+        .ok()
+        .and_then(|c| c.parse::<u64>().ok())
+        .filter(|c| *c != 0);
+    if let (Some(canal), Some(msg)) = (canal, msg)
+        && let Ok(m) = ChannelId::new(canal)
+            .message(&ctx.http, MessageId::new(msg))
+            .await
+    {
+        let status = format!("➥ Status: `Recusada (punição desfeita)` por <@{}>", user.id);
+        // Como `content.replace(/➥ Status: .*$/m, ...)`: só a primeira, até o fim da linha.
+        let nova = match m.content.find("➥ Status: ") {
+            Some(i) => {
+                let fim = m.content[i..].find('\n').map_or(m.content.len(), |f| i + f);
+                format!("{}{status}{}", &m.content[..i], &m.content[fim..])
+            }
+            None => m.content.clone(),
+        };
+        let _ = ChannelId::new(canal)
+            .edit_message(
+                &ctx.http,
+                MessageId::new(msg),
+                EditMessage::new()
+                    .content(nova)
+                    .components(vec![])
+                    .allowed_mentions(CreateAllowedMentions::new()),
+            )
+            .await;
+    }
+    true
+}
+
 /// `avisarNoTopico`.
 pub async fn avisar_no_topico(ctx: &Context, d: &Document, texto: &str) {
     let Some(t) = d

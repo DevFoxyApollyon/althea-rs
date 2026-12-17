@@ -2144,6 +2144,57 @@ async fn remover_menu_de_avaliacao(ctx: &Context, d: &Document) {
     }
 }
 
+/// `recusarDenunciaDesfeita`: /desbanir desfez a punição; a denúncia passa a recusada pelo
+/// mesmo caminho do botão Recusar.
+pub async fn recusar_denuncia_desfeita(
+    ctx: &Context,
+    dados: &Dados,
+    guild_id: u64,
+    user: &serenity::User,
+    member: Option<&serenity::Member>,
+    denuncia_id: ObjectId,
+) -> bool {
+    let Ok(Some(d)) = dados
+        .banco
+        .denuncias()
+        .find_one(doc! { "_id": denuncia_id })
+        .await
+    else {
+        return false;
+    };
+    if d.get_str("status").unwrap_or_default() == "recusada" {
+        return false;
+    }
+    let Some(config) = dados
+        .banco
+        .config_do_servidor(guild_id)
+        .await
+        .ok()
+        .flatten()
+    else {
+        return false;
+    };
+    let Some(topico) = id_de(&d, "threadId") else {
+        return false;
+    };
+    let acao = Acao {
+        guild_id,
+        topico: ChannelId::new(topico),
+        staff: Staff::de_membro(user, member),
+        clicada: None,
+        url_clicada: String::new(),
+    };
+    let url = format!(
+        "https://discord.com/channels/{guild_id}/{}/{}",
+        d.get_str("channelId").unwrap_or_default(),
+        d.get_str("messageId").unwrap_or_default()
+    );
+    let r = Resposta::nenhuma(ctx.http.clone());
+    let logs = config.canais.logs;
+    recusar(ctx, dados, &acao, &r, &d, &config, &url, logs, "desbanir").await;
+    true
+}
+
 /// `handleRecusar`.
 #[allow(
     clippy::too_many_arguments,
