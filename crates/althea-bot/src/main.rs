@@ -12,9 +12,12 @@ mod config;
 mod dm;
 mod estado;
 mod formulario;
+mod isentos;
+mod mensagens;
 mod motivos;
 mod ranking_diario;
 mod servidor;
+mod strikes;
 mod util;
 mod validacao;
 
@@ -228,6 +231,16 @@ async fn eventos(
                     .join(", "),
                 "BOT ONLINE"
             );
+        }
+        serenity::FullEvent::Message { new_message } => {
+            mensagens::criada(ctx, dados, new_message).await;
+        }
+        serenity::FullEvent::MessageUpdate {
+            old_if_available,
+            new,
+            event,
+        } => {
+            mensagens::editada(ctx, dados, old_if_available.as_ref(), new.as_ref(), event).await;
         }
         serenity::FullEvent::InteractionCreate { interaction } => {
             dados.contar_interacao();

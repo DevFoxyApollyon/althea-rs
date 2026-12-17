@@ -1,0 +1,462 @@
+[
+ {
+  "t": "oi tudo bem",
+  "junto": "oi tudo bem",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "seu burrooo",
+  "junto": "seu buro",
+  "palavra": true,
+  "palavraUsada": "buro",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "PUTAAAA",
+  "junto": "puta",
+  "palavra": true,
+  "palavraUsada": "puta",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "kkkk",
+  "junto": "k",
+  "palavra": true,
+  "palavraUsada": "kkkk",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "KKK",
+  "junto": "k",
+  "palavra": true,
+  "palavraUsada": "kkk",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "akkk",
+  "junto": "ak",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "k",
+  "junto": "k",
+  "palavra": true,
+  "palavraUsada": "k",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "ok k.",
+  "junto": "ok k.",
+  "palavra": true,
+  "palavraUsada": "k",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "kç",
+  "junto": "kç",
+  "palavra": true,
+  "palavraUsada": "k",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "é k é",
+  "junto": "é k é",
+  "palavra": true,
+  "palavraUsada": "k",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "arrombado",
+  "junto": "arombado",
+  "palavra": true,
+  "palavraUsada": "arombado",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "arombado",
+  "junto": "arombado",
+  "palavra": true,
+  "palavraUsada": "arombado",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "vendo conta barata",
+  "junto": "vendo conta barata",
+  "palavra": true,
+  "palavraUsada": "vendo conta",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "mds",
+  "junto": "mds",
+  "palavra": true,
+  "palavraUsada": "mds",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "m d s",
+  "junto": "m d s",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "olha https://youtube.com/watch?v=1",
+  "junto": "olha htps://youtube.com/watch?v=1",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "www.youtube.com/x",
+  "junto": "w.youtube.com/x",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "https://site.com/?youtube.com",
+  "junto": "htps://site.com/?youtube.com",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "https://site.com/?youtube.com",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "discord.gg/abc",
+  "junto": "discord.g/abc",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "discord.gg/abc",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "entra discord.com/invite/xyz",
+  "junto": "entra discord.com/invite/xyz",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "discord.com/invite/xyz",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "veja <#123>",
+  "junto": "veja <#123>",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "menção de canal: <#123>",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "https://clips.twitch.tv/a https://evil.com",
+  "junto": "htps://clips.twitch.tv/a htps://evil.com",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "https://evil.com",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "HTTPS://KICK.COM/x",
+  "junto": "htps://kick.com/x",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "http://media.discordapp.net/a.png",
+  "junto": "htp://media.discordap.net/a.png",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "https://cdn.discordapp.com.evil.com/x",
+  "junto": "htps://cdn.discordap.com.evil.com/x",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "https://cdn.discordapp.com.evil.com/x",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "link http://exemplo.com.br/a)",
+  "junto": "link htp://exemplo.com.br/a)",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "http://exemplo.com.br/a)",
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "😀 oi",
+  "junto": "😀 oi",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji: 😀"
+ },
+ {
+  "t": "oi ❤️",
+  "junto": "oi ❤️",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji: ❤"
+ },
+ {
+  "t": "seta →",
+  "junto": "seta →",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji: →"
+ },
+ {
+  "t": "<:pepe:123> oi",
+  "junto": "<:pepe:123> oi",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji customizado: <:pepe:123>"
+ },
+ {
+  "t": "<a:dance:456>",
+  "junto": "<a:dance:456>",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji customizado: <a:dance:456>"
+ },
+ {
+  "t": "https://tenor.com/view/x",
+  "junto": "htps://tenor.com/view/x",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "https://tenor.com/view/x",
+  "emoji": true,
+  "emojiMotivo": "link de gif"
+ },
+ {
+  "t": "foto.gif",
+  "junto": "foto.gif",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "link de gif"
+ },
+ {
+  "t": "foto.gif?x=1 ok",
+  "junto": "foto.gif?x=1 ok",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "link de gif"
+ },
+ {
+  "t": "foto.gifx",
+  "junto": "foto.gifx",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "www.giphy.com/abc",
+  "junto": "w.giphy.com/abc",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": true,
+  "linkUsado": "www.giphy.com/abc",
+  "emoji": true,
+  "emojiMotivo": "link de gif"
+ },
+ {
+  "t": "Chora n",
+  "junto": "chora n",
+  "palavra": true,
+  "palavraUsada": "chora n",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "desgraçado",
+  "junto": "desgraçado",
+  "palavra": true,
+  "palavraUsada": "desgraçado",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "DESGRACADO",
+  "junto": "desgracado",
+  "palavra": true,
+  "palavraUsada": "desgracado",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "gordão",
+  "junto": "gordão",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "animal",
+  "junto": "animal",
+  "palavra": true,
+  "palavraUsada": "animal",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "zé ninguém",
+  "junto": "zé ninguém",
+  "palavra": true,
+  "palavraUsada": "zé ninguém",
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "ze ninguem",
+  "junto": "ze ninguem",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "1️⃣",
+  "junto": "1️⃣",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji: ️"
+ },
+ {
+  "t": "©",
+  "junto": "©",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": false,
+  "emojiMotivo": "emoji/figurinha/gif"
+ },
+ {
+  "t": "🇧🇷",
+  "junto": "🇧🇷",
+  "palavra": false,
+  "palavraUsada": null,
+  "link": false,
+  "linkUsado": null,
+  "emoji": true,
+  "emojiMotivo": "emoji: 🇧"
+ }
+]
