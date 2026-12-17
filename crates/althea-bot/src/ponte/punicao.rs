@@ -661,6 +661,52 @@ fn duplicado(erro: &mongodb::error::Error) -> bool {
     }
 }
 
+/// `atualizarPunicaoDoJogo` (Corrigir denúncia): a punição ainda na fila é refeita com o
+/// ID e o motivo novos. `false` se não havia punição aceita ou nada mudou.
+pub async fn atualizar_punicao_da_correcao(
+    ctx: &Context,
+    dados: &Dados,
+    denuncia_id: ObjectId,
+    acusado: &str,
+    motivo: &str,
+) -> bool {
+    let Some(col) = colecao(dados, "pontepunicoes") else {
+        return false;
+    };
+    let Ok(Some(p)) = col
+        .find_one(doc! { "denunciaId": denuncia_id, "status": "aceita" })
+        .await
+    else {
+        return false;
+    };
+    let Ok(tabela) = motivos::obter_tabela(&dados.banco).await else {
+        return false;
+    };
+    let alvos: Vec<Document> = montar_alvos(acusado, motivo, &tabela)
+        .iter()
+        .filter(|a| a.cmd != "registro")
+        .map(alvo_doc)
+        .collect();
+    if alvos.is_empty() {
+        return false;
+    }
+    let Ok(pid) = p.get_object_id("_id") else {
+        return false;
+    };
+    let salva = col
+        .find_one_and_update(
+            doc! { "_id": pid, "status": "aceita", "versao": p.get("versao").cloned().unwrap_or(Bson::Int32(0)) },
+            doc! { "$set": { "alvos": alvos, "msgDiscord.motivo": cortar(motivo, 300) }, "$inc": { "versao": 1 } },
+        )
+        .await
+        .ok()
+        .flatten();
+    if salva.is_none() {
+        return false;
+    }
+    atualizar_mensagem_gm(ctx, dados, pid).await;
+    true
+}
 /// `refazerJogadores`: punição sem jogador remonta com o ID e o motivo do aceite.
 pub async fn refazer_jogadores(ctx: &Context, dados: &Dados, p: &Document) -> Option<Document> {
     let pid = p.get_object_id("_id").ok()?;

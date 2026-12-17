@@ -24,7 +24,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
-| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | 🟡 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. Falta: correção que repune e `corrigirBanSomado`. A lista de bloqueio na tela é do site (etapa 8) |
+| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
@@ -52,7 +52,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Comandos e botões (Discord)
 
 - [x] `Handlers/LogManager.js` ✅ (`comandos/status_denuncia.rs`, `embed_de_log`)
-- [x] `Handlers/corrigirHandler.js` ✅ (refazer a punição na fila vem com a ponte, etapa 7)
+- [x] `Handlers/corrigirHandler.js` ✅ (refaz a punição na fila do jogo)
 - [x] `Handlers/exportDenuncia.js` ✅ (`comandos/finalizar.rs`)
 - [ ] `Handlers/handlerStatusButton.js` ⏳
 - [ ] `Handlers/interactionEvents.js` ⏳
@@ -108,11 +108,11 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `services/ponteSamp/gestao.js` 🟡 (`ponte/gestao.rs` e `ponte/punicao.rs`); `desativarGuild` vem com o site (etapa 8)
 - [x] `services/ponteSamp/incertosGm.js` → `ponte/incertos.rs` (job de 30 s, liga com `PONTE_SAMP_ATIVA=1`)
 - [ ] `services/ponteSamp/limpezaPc.js` ⏳
-- [ ] `services/ponteSamp/motivos.js` 🟡 `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; falta o texto editável do `/ponte motivos` (7c)
+- [x] `services/ponteSamp/motivos.js` ✅ `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; `tabelaParaTexto` e `textoParaTabela` em `ponte/gestao.rs`
 - [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos (althea-api); `fecharPunicaoSePronta`, `descreverComando` e `explicarCodigo` no bot; `depoisDoResultado`, `garantirEfeitos` e `registrarAplicada` em `ponte/eventos.rs`; `marcarIncertos`, `reenviarSozinho`, `gamemodeSemResponder` em `ponte/incertos.rs`
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
 - [x] `services/ponteSamp/seguranca.js` ✅ (`ponte/gestao.rs`)
-- [ ] `services/ponteSamp/trocaDeBan.js` 🟡 `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas; falta `corrigirBanSomado` e o ciclo de 30 s
+- [ ] `services/ponteSamp/trocaDeBan.js` 🟡 `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas; o ciclo de 30 s roda em `ponte/incertos.rs`; `corrigirBanSomado` é do site (etapa 8)
 - [ ] `services/ponteSamp/validacao.js` 🟡 `separarContas`, `classificarMotivo` `validarAlvos` (`ponte/editar.rs`) e `validarTabela` (`motivos.rs`) feitos
 - [x] `services/rankService.js` ✅
 

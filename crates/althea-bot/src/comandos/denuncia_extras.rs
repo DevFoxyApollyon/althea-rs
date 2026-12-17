@@ -324,8 +324,14 @@ async fn salvar_correcao(ctx: &Context, dados: &Dados, m: &ModalInteraction, mes
         .await;
         return;
     }
-    // A punição para o jogo ainda na fila também é refeita com o ID e o motivo novos:
-    // isso vem com a ponte (etapa 7).
+    // A punição para o jogo ainda na fila também é refeita com o ID e o motivo novos.
+    let ponte_atualizada = match d.get_object_id("_id") {
+        Ok(did) => {
+            crate::ponte::punicao::atualizar_punicao_da_correcao(ctx, dados, did, &acusado, &motivo)
+                .await
+        }
+        Err(_) => false,
+    };
     let url = link_da_denuncia(&d);
     let mut erros: Vec<&str> = Vec::new();
     let mut log_url = None;
@@ -410,6 +416,11 @@ async fn salvar_correcao(ctx: &Context, dados: &Dados, m: &ModalInteraction, mes
             "❌ Mensagem do tópico não foi atualizada."
         }
         .to_owned(),
+        if ponte_atualizada {
+            "🎮 Punição para o jogo atualizada com o ID e o motivo novos.".to_owned()
+        } else {
+            String::new()
+        },
         if erros.is_empty() {
             String::new()
         } else {
