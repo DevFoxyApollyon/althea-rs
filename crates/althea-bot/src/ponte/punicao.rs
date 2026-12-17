@@ -966,6 +966,601 @@ pub fn conta_do_alvo(a: &Document) -> i64 {
     }
 }
 
+// ---------- fechar, cancelar, sem ir ao jogo ----------
+
+pub const STATUS_FINAIS: [&str; 5] = ["aplicada", "simulada", "recusada", "erro", "cancelado"];
+
+/// `banJaBanido`: ban recusado porque a conta já estava banida conta como aplicado.
+pub fn ban_ja_banido(p: &Document) -> bool {
+    txt(p, "status") == "recusada" && txt(p, "codigo") == "JA_BANIDO" && txt(p, "tipo") == "ban"
+}
+
+/// `contaComoAplicado`.
+pub fn conta_como_aplicado(p: &Document) -> bool {
+    let s = txt(p, "status");
+    s == "aplicada" || s == "simulada" || ban_ja_banido(p)
+}
+
+/// `descreverComando`: "gamemode: ban 3d +1 aviso".
+pub fn descrever_comando(p: &Document) -> String {
+    let tipo = txt(p, "tipo");
+    let tempo = numero(p, "tempo");
+    let avisos = numero(p, "avisos");
+    let mut partes = vec![tipo.clone()];
+    if tipo == "ban" {
+        partes.push(if tempo == 0 {
+            "permanente".into()
+        } else {
+            format!("{tempo}d")
+        });
+    }
+    if tipo == "cadeia" {
+        partes.push(format!("{tempo}min"));
+    }
+    if avisos > 0 {
+        partes.push(format!(
+            "+{avisos} aviso{}",
+            if avisos > 1 { "s" } else { "" }
+        ));
+    }
+    format!("gamemode: {}", partes.join(" "))
+}
+
+/// Item de `resultado` como o esquema grava.
+#[allow(clippy::too_many_arguments, reason = "campos do item")]
+pub fn item_resultado(
+    alvo_id: Bson,
+    comando: &str,
+    nome: &str,
+    organizacao: &str,
+    conta_id: &str,
+    pc: &str,
+    resposta: &str,
+    em: DateTime,
+) -> Document {
+    doc! {
+        "alvoId": alvo_id, "comando": comando, "ok": true, "confirmado": true, "erro": "", "nome": nome,
+        "contaId": conta_id, "discord": "", "resposta": resposta, "organizacao": organizacao, "em": em,
+        "pc": pc, "retiradaEm": Bson::Null, "retiradaPor": "",
+    }
+}
+
+pub fn item_do_doc(d: &Document) -> super::aviso::Item {
+    super::aviso::Item {
+        alvo_id: d
+            .get_object_id("alvoId")
+            .map(|o| o.to_hex())
+            .unwrap_or_default(),
+        comando: txt(d, "comando"),
+        ok: d.get_bool("ok").unwrap_or(false),
+        erro: txt(d, "erro"),
+        nome: txt(d, "nome"),
+        organizacao: txt(d, "organizacao"),
+        conta_id: txt(d, "contaId"),
+        discord: txt(d, "discord"),
+        resposta: txt(d, "resposta"),
+    }
+}
+
+async fn pedidos_da_punicao(dados: &Dados, punicao_id: ObjectId) -> Vec<Document> {
+    let Some(col) = colecao(dados, "pontepedidosgm") else {
+        return vec![];
+    };
+    match col
+        .find(doc! { "punicaoId": punicao_id })
+        .sort(doc! { "rodada": -1 })
+        .await
+    {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => vec![],
+    }
+}
+
+/// O último pedido de cada alvo (maior rodada), na ordem em que aparecem.
+fn ultimos(pedidos: &[Document]) -> Vec<Document> {
+    let mut vistos: Vec<String> = Vec::new();
+    let mut lista = Vec::new();
+    for p in pedidos {
+        let a = p
+            .get_object_id("alvoId")
+            .map(|o| o.to_hex())
+            .unwrap_or_default();
+        if !vistos.contains(&a) {
+            vistos.push(a);
+            lista.push(p.clone());
+        }
+    }
+    lista
+}
+
+/// `fecharPunicaoSePronta`: quando o último pedido de cada alvo tem resposta final, a
+/// punição sai de "executando": aplicada se algum foi aplicado; senão volta para "aceita".
+pub async fn fechar_punicao_se_pronta(
+    ctx: &Context,
+    dados: &Dados,
+    punicao_id: ObjectId,
+    conexao_nome: Option<&str>,
+) -> Option<Document> {
+    let lista = ultimos(&pedidos_da_punicao(dados, punicao_id).await);
+    if lista.is_empty()
+        || !lista
+            .iter()
+            .all(|p| STATUS_FINAIS.contains(&txt(p, "status").as_str()))
+    {
+        return None;
+    }
+    let algum = lista.iter().any(conta_como_aplicado);
+    let nome = match conexao_nome {
+        Some(n) => n.to_owned(),
+        None => {
+            let aplicou = lista
+                .iter()
+                .find(|p| conta_como_aplicado(p) && p.get_object_id("conexaoId").is_ok());
+            let mut n = "gamemode".to_owned();
+            if let (Some(p), Some(col)) = (aplicou, colecao(dados, "ponteconexoesgm"))
+                && let Ok(Some(c)) = col
+                    .find_one(doc! { "_id": p.get_object_id("conexaoId").ok() })
+                    .projection(doc! { "nome": 1 })
+                    .await
+            {
+                n = txt(&c, "nome");
+            }
+            n
+        }
+    };
+    let nome_pc = format!("gamemode:{nome}");
+    let set = if algum {
+        doc! { "status": "aplicada", "aplicadaEm": DateTime::now(), "aplicadaPor": { "instalacaoId": Bson::Null, "nomePc": &nome_pc }, "executandoDesde": Bson::Null }
+    } else {
+        doc! { "status": "aceita", "executor": "", "executandoDesde": Bson::Null }
+    };
+    let punicao = colecao(dados, "pontepunicoes")?
+        .find_one_and_update(
+            doc! { "_id": punicao_id, "status": "executando" },
+            doc! { "$set": set, "$inc": { "versao": 1 } },
+        )
+        .return_document(mongodb::options::ReturnDocument::After)
+        .await
+        .ok()
+        .flatten()?;
+    if txt(&punicao, "status") == "aplicada" {
+        // Os avisos de incerto saem com a resposta da gamemode (incertosGm, 7a5).
+        marcar_aplicada_no_discord(ctx, &punicao, &format!("➱ Aplicado (gamemode: {nome})")).await;
+        let aplicados: Vec<String> = lista
+            .iter()
+            .filter(|p| conta_como_aplicado(p))
+            .map(|p| {
+                p.get_object_id("alvoId")
+                    .map(|o| o.to_hex())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let itens: Vec<super::aviso::Item> = punicao
+            .get_array("resultado")
+            .map(|r| {
+                r.iter()
+                    .filter_map(|b| b.as_document())
+                    .map(item_do_doc)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|r| r.ok && aplicados.contains(&r.alvo_id))
+            .filter(|r| {
+                punicao
+                    .get_array("resultado")
+                    .ok()
+                    .and_then(|l| {
+                        l.iter().filter_map(|b| b.as_document()).find(|d| {
+                            d.get_object_id("alvoId")
+                                .map(|o| o.to_hex())
+                                .unwrap_or_default()
+                                == r.alvo_id
+                                && d.get_bool("ok").unwrap_or(false)
+                        })
+                    })
+                    .is_some_and(|d| txt(d, "pc").starts_with("gamemode:"))
+            })
+            .collect();
+        let quem = lista
+            .iter()
+            .find_map(|p| {
+                p.get_array("confirmadoPor")
+                    .ok()
+                    .and_then(|l| l.first())
+                    .and_then(|b| b.as_document())
+                    .map(|d| txt(d, "id"))
+            })
+            .unwrap_or_default();
+        super::aviso::avisar_aplicadas(ctx, dados, &punicao, &itens, &nome_pc, &quem).await;
+    }
+    Some(punicao)
+}
+
+/// `mensagemDaCadeia`: (canal, mensagem, messageId da denúncia, id das provas).
+async fn mensagem_da_cadeia(
+    dados: &Dados,
+    punicao: &Document,
+) -> Option<(String, String, String, Option<ObjectId>)> {
+    let did = punicao.get_object_id("denunciaId").ok()?;
+    let denuncia = dados
+        .banco
+        .denuncias()
+        .find_one(doc! { "_id": did })
+        .projection(doc! { "messageId": 1, "logMessageId": 1 })
+        .await
+        .ok()
+        .flatten();
+    let provas = dados
+        .banco
+        .principal("denunciastaffs")
+        .find_one(doc! { "_id": did })
+        .projection(doc! { "messageId": 1, "cadeia": 1 })
+        .await
+        .ok()
+        .flatten();
+    let message_id = [
+        denuncia.as_ref().map(|d| txt(d, "messageId")),
+        provas.as_ref().map(|d| txt(d, "messageId")),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|s| !s.is_empty())?;
+    let provas_id = provas.as_ref().and_then(|p| p.get_object_id("_id").ok());
+    let m = sub(punicao, "mensagens");
+    if !txt(&m, "canalId").is_empty() && !txt(&m, "canalMsgId").is_empty() {
+        return Some((
+            txt(&m, "canalId"),
+            txt(&m, "canalMsgId"),
+            message_id,
+            provas_id,
+        ));
+    }
+    if let Some(p) = &provas {
+        let cadeia = sub(p, "cadeia");
+        if !txt(&cadeia, "msgId").is_empty() {
+            return Some((
+                txt(&cadeia, "canalId"),
+                txt(&cadeia, "msgId"),
+                message_id,
+                provas_id,
+            ));
+        }
+    }
+    let log_msg = denuncia
+        .as_ref()
+        .map(|d| txt(d, "logMessageId"))
+        .unwrap_or_default();
+    if !log_msg.is_empty() {
+        let g = txt(punicao, "guildId").parse::<u64>().ok()?;
+        let logs = dados
+            .banco
+            .config_do_servidor(g)
+            .await
+            .ok()
+            .flatten()?
+            .canais
+            .logs?;
+        return Some((logs.to_string(), log_msg, message_id, None));
+    }
+    None
+}
+
+/// `voltarParaCadeiaStaff`: a mensagem da Cadeia Staff volta a ser como antes do aceite
+/// (sem a confirmação, sem as linhas da ponte, com Aceitar e Recusar).
+pub async fn voltar_para_cadeia_staff(ctx: &Context, dados: &Dados, punicao: &Document) -> bool {
+    let Some((canal, msg, message_id, provas_id)) = mensagem_da_cadeia(dados, punicao).await else {
+        return false;
+    };
+    let (Ok(c), Ok(m)) = (canal.parse::<u64>(), msg.parse::<u64>()) else {
+        return false;
+    };
+    let (c, m) = (ChannelId::new(c), MessageId::new(m));
+    let Ok(atual) = ctx.http.get_message(c, m).await else {
+        return false;
+    };
+    let da_ponte = [AGUARDANDO, AGUARDANDO_ANTIGO, LIBERADO];
+    let mut texto = atual
+        .content
+        .split('\n')
+        .filter(|l| !da_ponte.contains(&l.trim()) && !l.trim().starts_with("➱ Aplicado"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    static CONF: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r" \|\|[^|\n]+\|\| por <@!?\d+>").expect("regex")
+    });
+    if let Some(u) = CONF.find_iter(&texto.clone()).last() {
+        texto.replace_range(u.range(), "");
+    }
+    let entrar = atual
+        .components
+        .iter()
+        .flat_map(|l| l.components.iter())
+        .find_map(|b| match b {
+            serenity::ActionRowComponent::Button(b) => match &b.data {
+                serenity::ButtonKind::NonLink { custom_id, .. } => custom_id
+                    .strip_prefix("entrar_topico:")
+                    .and_then(|t| t.parse::<u64>().ok()),
+                _ => None,
+            },
+            _ => None,
+        });
+    let mens = sub(punicao, "mensagens");
+    let privado = entrar.or_else(|| {
+        if mens.get_bool("topicoPrivado").unwrap_or(false) {
+            txt(&mens, "topicoId").parse().ok()
+        } else {
+            None
+        }
+    });
+    let t = texto.trim();
+    let editada = c
+        .edit_message(
+            &ctx.http,
+            m,
+            serenity::EditMessage::new()
+                .content(cortar(if t.is_empty() { "\u{200b}" } else { t }, 2000))
+                .components(vec![crate::comandos::status_denuncia::linha_da_cadeia(
+                    &message_id,
+                    privado,
+                )]),
+        )
+        .await;
+    match editada {
+        Ok(_) => {
+            if let Some(id) = provas_id {
+                let _ = dados
+                    .banco
+                    .principal("denunciastaffs")
+                    .update_one(doc! { "_id": id }, doc! { "$set": { "cadeia.status": "" } })
+                    .await;
+            }
+            true
+        }
+        Err(erro) => {
+            tracing::warn!(%erro, "falha ao devolver a mensagem para a Cadeia Staff");
+            false
+        }
+    }
+}
+
+/// O que o "Cancelar" fez.
+#[derive(Debug, Clone, Default)]
+pub struct Cancelamento {
+    pub cancelada: bool,
+    pub cancelados: u64,
+    pub em_andamento: u64,
+    pub voltou_para_cadeia: bool,
+}
+
+/// `cancelarGm`: antes do envio, não vai para o jogo; depois, cancela o que a gamemode
+/// ainda não buscou. Sem nada aplicado nem com a gamemode, volta para a Cadeia Staff.
+pub async fn cancelar_gm(
+    ctx: &Context,
+    dados: &Dados,
+    punicao_id: ObjectId,
+    guild_id: &str,
+    staff: &Quem,
+) -> Result<Cancelamento, String> {
+    let col = colecao(dados, "pontepunicoes").ok_or("Punição não encontrada.")?;
+    let pedidos = colecao(dados, "pontepedidosgm").ok_or("Punição não encontrada.")?;
+    let punicao = col
+        .find_one(doc! { "_id": punicao_id, "guildId": guild_id })
+        .await
+        .ok()
+        .flatten()
+        .ok_or("Punição não encontrada.")?;
+    let depois = mongodb::options::ReturnDocument::After;
+    if txt(&punicao, "status") == "aceita" {
+        let cancelada = col
+            .find_one_and_update(
+                doc! { "_id": punicao_id, "status": "aceita" },
+                doc! { "$set": { "status": "cancelada" }, "$inc": { "versao": 1 } },
+            )
+            .return_document(depois)
+            .await
+            .ok()
+            .flatten()
+            .ok_or("A punição mudou. Confira o embed.")?;
+        let voltou = voltar_para_cadeia_staff(ctx, dados, &cancelada).await;
+        if !voltou {
+            limpar_aguardando(ctx, &cancelada).await;
+        }
+        auditar(
+            dados,
+            "gm_cancelar",
+            &punicao,
+            staff,
+            doc! { "etapa": "antes_do_envio", "voltouParaCadeia": voltou },
+        )
+        .await;
+        atualizar_mensagem_gm(ctx, dados, punicao_id).await;
+        return Ok(Cancelamento {
+            cancelada: true,
+            voltou_para_cadeia: voltou,
+            ..Default::default()
+        });
+    }
+    if txt(&punicao, "status") != "executando" || txt(&punicao, "executor") != "gamemode" {
+        return Err("Esta punição não pode mais ser cancelada por aqui.".into());
+    }
+    let mut cancelados = 0;
+    let esperando: Vec<Document> = match pedidos
+        .find(doc! { "punicaoId": punicao_id, "status": "aguardando" })
+        .projection(doc! { "esperaPedidoId": 1 })
+        .await
+    {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => vec![],
+    };
+    for ban in esperando {
+        let desban = pedidos
+            .update_one(
+                doc! { "_id": ban.get("esperaPedidoId").cloned().unwrap_or(Bson::Null), "status": "aprovado" },
+                doc! { "$set": { "status": "cancelado" } },
+            )
+            .await
+            .map(|r| r.modified_count)
+            .unwrap_or(0);
+        if desban > 0 {
+            cancelados += pedidos
+                .update_one(
+                    doc! { "_id": ban.get("_id").cloned().unwrap_or(Bson::Null), "status": "aguardando" },
+                    doc! { "$set": { "status": "cancelado" } },
+                )
+                .await
+                .map(|r| r.modified_count)
+                .unwrap_or(0);
+        }
+    }
+    cancelados += pedidos
+        .update_many(
+            doc! { "punicaoId": punicao_id, "status": "aprovado" },
+            doc! { "$set": { "status": "cancelado" } },
+        )
+        .await
+        .map(|r| r.modified_count)
+        .map_err(|_| "Não foi possível cancelar agora. Tente de novo.")?;
+    let em_andamento = pedidos
+        .count_documents(doc! { "punicaoId": punicao_id, "status": { "$in": ["entregue", "incerto", "aguardando"] } })
+        .await
+        .unwrap_or(0);
+    fechar_punicao_se_pronta(ctx, dados, punicao_id, None).await;
+    let mut voltou = false;
+    if em_andamento == 0
+        && let Ok(Some(devolvida)) = col
+            .find_one(doc! { "_id": punicao_id, "status": "aceita" })
+            .await
+        && voltar_para_cadeia_staff(ctx, dados, &devolvida).await
+    {
+        voltou = col
+            .find_one_and_update(
+                doc! { "_id": punicao_id, "status": "aceita", "versao": devolvida.get("versao").cloned().unwrap_or(Bson::Int32(0)) },
+                doc! { "$set": { "status": "cancelada" }, "$inc": { "versao": 1 } },
+            )
+            .await
+            .ok()
+            .flatten()
+            .is_some();
+    }
+    auditar(
+        dados,
+        "gm_cancelar",
+        &punicao,
+        staff,
+        doc! { "etapa": "depois_do_envio", "cancelados": cancelados as i64, "emAndamento": em_andamento as i64, "voltouParaCadeia": voltou },
+    )
+    .await;
+    atualizar_mensagem_gm(ctx, dados, punicao_id).await;
+    Ok(Cancelamento {
+        cancelada: false,
+        cancelados,
+        em_andamento,
+        voltou_para_cadeia: voltou,
+    })
+}
+
+/// `aceitarSemJogo`: a denúncia continua aceita, mas a punição não vai para a gamemode.
+pub async fn aceitar_sem_jogo(
+    ctx: &Context,
+    dados: &Dados,
+    punicao_id: ObjectId,
+    guild_id: &str,
+    staff: &Quem,
+) -> Result<(), String> {
+    let base = if staff.nome.is_empty() {
+        &staff.id
+    } else {
+        &staff.nome
+    };
+    let nome = cortar(
+        if base.is_empty() {
+            "responsável"
+        } else {
+            base
+        },
+        60,
+    );
+    let pc = format!("{}{nome}", gm::SEM_JOGO);
+    let col =
+        colecao(dados, "pontepunicoes").ok_or("Esta punição não está mais esperando envio.")?;
+    let fechada = col
+        .find_one_and_update(
+            doc! { "_id": punicao_id, "guildId": guild_id, "status": "aceita" },
+            doc! {
+                "$set": {
+                    "status": "aplicada", "executor": "", "executandoDesde": Bson::Null, "aplicadaEm": DateTime::now(),
+                    "aplicadaPor": { "instalacaoId": Bson::Null, "nomePc": &pc },
+                },
+                "$inc": { "versao": 1 },
+            },
+        )
+        .return_document(mongodb::options::ReturnDocument::After)
+        .await
+        .ok()
+        .flatten()
+        .ok_or("Esta punição não está mais esperando envio.")?;
+    auditar(dados, "editar", &fechada, staff, doc! { "sub": "sem_jogo" }).await;
+    let pedidos = pedidos_da_punicao(dados, punicao_id).await;
+    let agora = DateTime::now();
+    let itens: Vec<Document> = alvos_ativos(&fechada)
+        .iter()
+        .map(|a| {
+            let aid = a
+                .get_object_id("_id")
+                .map(|o| o.to_hex())
+                .unwrap_or_default();
+            let ultimo = pedidos.iter().find(|p| {
+                p.get_object_id("alvoId")
+                    .map(|o| o.to_hex())
+                    .unwrap_or_default()
+                    == aid
+            });
+            let res = ultimo.map(|p| sub(p, "resultado")).unwrap_or_default();
+            let conta = if txt(a, "contaId").is_empty() {
+                let c = numero(&res, "conta");
+                if c == 0 { String::new() } else { c.to_string() }
+            } else {
+                txt(a, "contaId")
+            };
+            let simulada = ultimo.is_some_and(|p| txt(p, "status") == "simulada");
+            item_resultado(
+                a.get("_id").cloned().unwrap_or(Bson::Null),
+                "sem ir ao jogo",
+                &txt(&res, "nome"),
+                &txt(&res, "organizacao"),
+                &conta,
+                &pc,
+                if simulada { "SIMULADA" } else { "" },
+                agora,
+            )
+        })
+        .collect();
+    let com_resultado = if itens.is_empty() {
+        fechada
+    } else {
+        col.find_one_and_update(
+            doc! { "_id": punicao_id },
+            doc! { "$push": { "resultado": { "$each": itens.clone() } } },
+        )
+        .return_document(mongodb::options::ReturnDocument::After)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(fechada)
+    };
+    marcar_aplicada_no_discord(
+        ctx,
+        &com_resultado,
+        &format!("➱ Aceita sem ir ao jogo (por {nome})"),
+    )
+    .await;
+    let lista: Vec<super::aviso::Item> = itens.iter().map(item_do_doc).collect();
+    super::aviso::avisar_aplicadas(ctx, dados, &com_resultado, &lista, &pc, &staff.id).await;
+    atualizar_mensagem_gm(ctx, dados, punicao_id).await;
+    Ok(())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
