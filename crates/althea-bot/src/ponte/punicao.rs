@@ -934,6 +934,33 @@ fn pedido_doc(
     }
 }
 
+/// Completa um pedido com os padrões do esquema `PontePedidoGm` (o que faltar).
+pub fn pedido_com_padroes(mut d: Document) -> Document {
+    let padroes = doc! {
+        "rodada": 1, "denunciaId": Bson::Null, "conexaoId": Bson::Null, "conta": 0, "nick": "", "tempo": 0,
+        "avisos": 0, "somar": false, "teste": true, "confirmadoPor": [], "status": "aprovado", "codigo": "",
+        "emitidoEm": 0, "entregueEm": Bson::Null, "reenvioAutomatico": false, "reenviarApos": Bson::Null,
+        "consultaPedidoId": Bson::Null, "verificaPedidoId": Bson::Null, "reenvioPedidoPor": Bson::Null,
+        "respondidoEm": Bson::Null, "segundosResposta": Bson::Null, "leaseAte": Bson::Null, "leaseS": Bson::Null,
+        "entregas": 0, "devolucoes": 0,
+        "resultado": { "nome": "", "organizacao": "", "conta": 0, "banido": Bson::Null, "preso": Bson::Null, "avisos": Bson::Null },
+        "alertaIncertoEm": Bson::Null, "mensagemIncerto": { "canalId": "", "msgId": "" },
+        "mensagemIncertoRelatorio": { "canalId": "", "msgId": "" },
+        "resolvidoPor": { "id": "", "nome": "", "em": Bson::Null }, "troca": false, "esperaPedidoId": Bson::Null,
+        "seDesbanirFalhar": { "tempo": Bson::Null, "somar": Bson::Null, "motivo": "" }, "motivoAnterior": "",
+        "correcao": false, "corrigidoEm": Bson::Null, "criadoEm": DateTime::now(), "__v": 0,
+    };
+    if !d.contains_key("_id") {
+        d.insert("_id", ObjectId::new());
+    }
+    for (k, v) in padroes {
+        if !d.contains_key(&k) {
+            d.insert(k, v);
+        }
+    }
+    d
+}
+
 /// `enviarAoJogoNoAceite`: o aceite na Cadeia Staff manda direto para a gamemode. `None`:
 /// nada a enviar.
 pub async fn enviar_no_aceite(
@@ -1124,7 +1151,7 @@ pub async fn fechar_punicao_se_pronta(
         .ok()
         .flatten()?;
     if txt(&punicao, "status") == "aplicada" {
-        // Os avisos de incerto saem com a resposta da gamemode (incertosGm, 7a5).
+        super::incertos::apagar_avisos_de_incerto(ctx, dados, punicao_id).await;
         marcar_aplicada_no_discord(ctx, &punicao, &format!("➱ Aplicado (gamemode: {nome})")).await;
         let aplicados: Vec<String> = lista
             .iter()

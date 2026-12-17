@@ -57,25 +57,16 @@ fn ms(b: Option<&Bson>) -> Option<i64> {
     }
 }
 
-/// Liga o worker (uma vez), com a ponte ligada. A cada 30 s também solta os bans da troca
-/// que esperam um desban que não vai responder (`liberarEsperasVencidas`).
+/// Liga o worker (uma vez), com a ponte ligada. Os bans da troca que esperam um desban
+/// sem resposta saem com os incertos (`ponte/incertos.rs`, a cada 30 s).
 pub fn iniciar(ctx: Context, dados: &'static Dados) {
     if !ponte_ligada() || LIGADO.swap(true, Ordering::SeqCst) {
         return;
     }
     tracing::info!("eventos da API da gamemode ligados (a cada 2 s)");
     tokio::spawn(async move {
-        let mut voltas: u32 = 0;
         loop {
             processar_eventos(&ctx, dados).await;
-            if voltas % 15 == 0 {
-                let agora = DateTime::now().timestamp_millis();
-                let n = super::troca::liberar_esperas_vencidas(&dados.banco, agora).await;
-                if n > 0 {
-                    tracing::info!(n, "bans da troca soltos depois de esperar o desban");
-                }
-            }
-            voltas = voltas.wrapping_add(1);
             tokio::time::sleep(INTERVALO).await;
         }
     });
@@ -327,7 +318,9 @@ pub async fn depois_do_resultado(
     if pedido.get_bool("troca").unwrap_or(false) && txt(pedido, "tipo") == "desbanir" {
         liberar_depois_do_desban(&dados.banco, pedido).await;
     }
-    // A consulta que confere um pedido incerto (decidirDepoisDaConsulta) vem com os incertos (7b).
+    if txt(pedido, "tipo") == "consultar" && pedido.get_object_id("verificaPedidoId").is_ok() {
+        super::incertos::decidir_depois_da_consulta(ctx, dados, pedido).await;
+    }
 }
 
 /// `garantirEfeitos`: resposta repetida; os dois passos não fazem nada se já feitos.
@@ -445,6 +438,7 @@ async fn efeitos(
         );
     }
     if evento.get_bool("atrasada").unwrap_or(false) {
+        super::incertos::fechar_aviso_atrasado(ctx, dados, pedido).await;
         tracing::warn!(
             "[PonteGm] Pedido {pid}: a resposta ({codigo}) chegou depois do TIMEOUT{}. A gamemode \"{nome}\" está lenta, não quebrada: na gamemode, suba ALTHEA_TIMEOUT_GAMEMODE_S (ex.: 600) e baixe ALTHEA_LOTE (ex.: 3); com a include 1.0.3 o bot espera o mesmo prazo.",
             segundos

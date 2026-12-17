@@ -6,6 +6,7 @@ pub mod botoes;
 pub mod editar;
 pub mod eventos;
 pub mod gm;
+pub mod incertos;
 pub mod organizacao;
 pub mod punicao;
 pub mod troca;

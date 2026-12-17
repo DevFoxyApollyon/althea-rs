@@ -251,6 +251,7 @@ async fn eventos(
             membros::iniciar(ctx.clone(), dados);
             espelhos::iniciar(ctx.clone(), dados);
             ponte::eventos::iniciar(ctx.clone(), dados);
+            ponte::incertos::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,
@@ -397,6 +398,11 @@ async fn eventos(
                 && ponte::editar::e_modal(&m.data.custom_id)
             {
                 ponte::editar::modal(ctx, dados, m).await;
+            }
+            if let serenity::Interaction::Component(c) = interaction
+                && ponte::incertos::e_botao(&c.data.custom_id)
+            {
+                ponte::incertos::botao(ctx, dados, c).await;
             }
             if let serenity::Interaction::Component(c) = interaction
                 && ponte::botoes::e_botao(&c.data.custom_id)
