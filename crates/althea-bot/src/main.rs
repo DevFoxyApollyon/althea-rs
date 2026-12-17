@@ -508,6 +508,8 @@ async fn tratar_formulario(
         comandos::denuncia_envio::tratar(ctx, dados, envio).await;
     } else if envio.custom_id == comandos::provastaff::MODAL_REGISTRO {
         comandos::provastaff::modal_registro(ctx, dados, envio).await;
+    } else if envio.custom_id == comandos::provastaff::MODAL_TEMPBAN {
+        comandos::provastaff::modal_tempban(ctx, dados, envio).await;
     } else {
         tracing::debug!(formulario = %envio.custom_id, "formulário cru sem tratamento");
     }

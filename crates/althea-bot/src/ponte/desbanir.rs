@@ -79,7 +79,7 @@ fn legivel(alvo: &Document) -> String {
 }
 
 /// `denunciaPeloLink`: pelo tópico ou pela mensagem; também acha as provas da staff.
-async fn denuncia_pelo_link(
+pub async fn denuncia_pelo_link(
     dados: &Dados,
     guild: &str,
     canal: u64,

@@ -1,11 +1,12 @@
-//! Porta de `commands/provaStaff.js` (sem o `/tempban`, que vem com a ponte na etapa 7).
+//! Porta de `commands/provaStaff.js`, com o `/tempban`.
 //!
 //! `/provastaff` publica, no canal fixo, o painel para a staff registrar uma punição
 //! com as provas. Cada registro ganha um tópico com os arquivos e os botões Aceitar e
 //! Recusar (só o responsável). Fica no banco principal (`denunciastaffs`).
 //!
-//! Aceitar grava a decisão, mas mandar a punição ao jogo (`registrarAceite` e
-//! `enviarAoJogoNoAceite`) é da ponte: até a etapa 7, a resposta diz que nada foi enviado.
+//! Aceitar grava a decisão e manda a punição para a fila do jogo (`registrarAceite`) e, no
+//! modo gamemode, já envia (`enviarAoJogoNoAceite`). O `/tempban` registra já aceito, sem
+//! botões, e manda direto; com o link de uma denúncia aceita, corrige a punição dela.
 
 use althea_mongo::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
 use futures_util::TryStreamExt as _;
@@ -1022,7 +1023,7 @@ pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) -> Result
             doc! { "_id": oid, "guildId": guild.to_string(), "status": "pendente" },
             doc! { "$set": {
                 "status": "aceita",
-                "decididoPor": { "id": m.user.id.to_string(), "nome": quem, "em": DateTime::now() },
+                "decididoPor": { "id": m.user.id.to_string(), "nome": &quem, "em": DateTime::now() },
                 "acusadoAceite": &acusado, "motivoAceite": &motivo,
             } },
         )
@@ -1034,16 +1035,22 @@ pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) -> Result
         r.dizer("ℹ️ Este registro já foi decidido.").await;
         return Ok(());
     };
-    // Não passa pela Cadeia Staff: vai direto para a fila do jogo (ponte, etapa 7).
+    // Não passa pela Cadeia Staff: vai direto para a fila do jogo.
     let _ = col
         .update_one(
             doc! { "_id": oid },
             doc! { "$set": { "cadeia.status": "aceita" } },
         )
         .await;
+    let ponte = crate::ponte::punicao::Quem {
+        id: m.user.id.to_string(),
+        nome: quem.clone(),
+    };
+    let jogo = mandar_para_o_jogo(ctx, dados, &d, &ponte).await;
+    // O resultado no jogo só aparece para quem aceitou (o registro e o tópico ficam limpos).
     editar_registro(ctx, &d, "Aceita", m.user.id.get()).await;
     avisar_no_topico(ctx, &d, &format!("✅ Provas aceitas por <@{}>", m.user.id)).await;
-    r.dizer(&format!("✅ Provas aceitas.\n{SEM_PONTE}")).await;
+    r.dizer(&format!("✅ Provas aceitas.\n{jogo}")).await;
     Ok(())
 }
 
@@ -1100,6 +1107,459 @@ pub async fn recusar_na_cadeia(
         )
         .await;
     r.dizer("❌ Recusada na Cadeia Staff.").await;
+}
+
+// ---------- ponte: aceite das provas e /tempban ----------
+
+/// `resultadoNoJogo`: texto do resultado conforme o que a ponte respondeu.
+pub fn resultado_no_jogo(
+    ponte: Option<&crate::ponte::punicao::Aceite>,
+    envio: Option<&Result<crate::ponte::punicao::Envio, String>>,
+) -> String {
+    use crate::ponte::punicao::Aceite;
+    if matches!(ponte, Some(Aceite::SoRegistro)) {
+        return "📝 Motivo neutro: só visual, não vai para o jogo.".into();
+    }
+    let punicao = match ponte {
+        Some(Aceite::Criado(p) | Aceite::Atualizada(p) | Aceite::Reaberta(p)) => Some(p),
+        _ => None,
+    };
+    let permanente = punicao.is_some_and(|p| {
+        p.get_array("alvos").is_ok_and(|a| {
+            a.iter().filter_map(Bson::as_document).any(|x| {
+                x.get_str("cmd").unwrap_or_default() == "ban"
+                    && crate::ponte::troca::numero(x, "tempo") == 0
+            })
+        })
+    });
+    let deu_erro = matches!(envio, Some(Err(_)));
+    if permanente && !deu_erro {
+        return "🔨 Ban permanente: a conta já está sendo banida no jogo.".into();
+    }
+    match envio {
+        Some(Ok(e)) => {
+            return format!(
+                "📤 Enviada à gamemode ({} pedido(s)).{}",
+                e.pedidos,
+                if e.teste {
+                    " 🧪 Modo teste: só simula."
+                } else {
+                    ""
+                }
+            );
+        }
+        Some(Err(erro)) => {
+            return format!(
+                "⚠️ Não foi para a gamemode: {erro} Use \"Enviar ao jogo\" no Relatório de punições."
+            );
+        }
+        None => {}
+    }
+    match ponte {
+        Some(Aceite::Criado(_) | Aceite::Atualizada(_) | Aceite::Reaberta(_)) => {
+            "⏳ Esperando envio ao jogo no Relatório de punições.".into()
+        }
+        Some(Aceite::JaExistia { .. }) => "ℹ️ Esta punição já estava na fila do jogo.".into(),
+        _ => SEM_PONTE.into(),
+    }
+}
+
+/// Registra o aceite na ponte e, no modo gamemode, já envia. Devolve (aceite, envio).
+async fn aceite_e_envio(
+    ctx: &Context,
+    dados: &Dados,
+    denuncia: &Document,
+    quem: &crate::ponte::punicao::Quem,
+) -> (
+    Option<crate::ponte::punicao::Aceite>,
+    Option<Result<crate::ponte::punicao::Envio, String>>,
+) {
+    use crate::ponte::punicao as ponte;
+    let aceite = ponte::registrar_aceite(ctx, dados, denuncia, "canal_staff", quem, None).await;
+    let envio = match (&aceite, denuncia.get_object_id("_id")) {
+        (Some(_), Ok(did)) => {
+            ponte::enviar_no_aceite(
+                ctx,
+                dados,
+                denuncia.get_str("guildId").unwrap_or_default(),
+                did,
+                quem,
+            )
+            .await
+        }
+        _ => None,
+    };
+    if let Some(Err(erro)) = &envio {
+        tracing::warn!(
+            "[PonteGm] Provas da staff {} não foram para a gamemode: {erro}",
+            denuncia
+                .get_object_id("_id")
+                .map(|o| o.to_hex())
+                .unwrap_or_default()
+        );
+    }
+    (aceite, envio)
+}
+
+/// `mandarParaOJogo`: a punição entra na fila e, no modo gamemode, já é enviada. A ponte
+/// não escreve nada no registro (o andamento fica no Relatório de punições).
+async fn mandar_para_o_jogo(
+    ctx: &Context,
+    dados: &Dados,
+    d: &Document,
+    quem: &crate::ponte::punicao::Quem,
+) -> String {
+    let (aceite, envio) = aceite_e_envio(ctx, dados, &como_denuncia(d), quem).await;
+    resultado_no_jogo(aceite.as_ref(), envio.as_ref())
+}
+
+pub const MODAL_TEMPBAN: &str = "provastaff_tempban";
+
+/// O formulário do /tempban: o do registro, com o campo do link da denúncia.
+fn modal_do_tempban() -> Value {
+    let mut m = modal_do_registro();
+    m["data"]["custom_id"] = json!(MODAL_TEMPBAN);
+    m["data"]["title"] = json!("🔨 Tempban direto no jogo");
+    let link = json!({ "type": 1, "components": [{
+        "type": 4, "custom_id": "link", "label": "Link da denúncia (opcional)", "style": 1,
+        "required": false, "min_length": 0, "max_length": 200,
+        "placeholder": "Cole o link do tópico: a punição dela vai direto para o jogo",
+    }]});
+    if let Some(campos) = m["data"]["components"].as_array_mut() {
+        // Antes do campo de arquivos (o último).
+        let pos = campos.len().saturating_sub(1);
+        campos.insert(pos, link);
+    }
+    m
+}
+
+/// Manda a punição direto ao jogo; com link, corrige a de uma denúncia aceita (só o responsável).
+#[poise::command(slash_command, guild_only, rename = "tempban")]
+pub async fn tempban(ctx: Contexto<'_>) -> Result<(), Erro> {
+    let poise::Context::Application(app) = ctx else {
+        return Ok(());
+    };
+    let i = app.interaction;
+    let Some(guild) = i.guild_id else {
+        return Ok(());
+    };
+    let dados = ctx.data();
+    let sc = ctx.serenity_context();
+    let efemero = |t: &str| json!({ "type": 4, "data": { "content": t, "flags": 64 } });
+    let config = config(dados, guild.get()).await;
+    let (responsavel, _) = papeis(config.as_ref(), &cargos_de(i.member.as_deref()));
+    if !responsavel && !crate::bloqueio::eh_dono(i.user.id.get()) {
+        let _ = sc
+            .http
+            .create_interaction_response(
+                i.id,
+                &i.token,
+                &efemero("🚫 Só o responsável usa o /tempban."),
+                vec![],
+            )
+            .await;
+        return Ok(());
+    }
+    if canal_fixo(sc, config.as_ref()).await.is_none() {
+        let _ = sc
+            .http
+            .create_interaction_response(i.id, &i.token, &efemero(SEM_CANAL), vec![])
+            .await;
+        return Ok(());
+    }
+    let mut corpo = modal_do_tempban();
+    if crate::senha::senha_ativa(config.as_ref()) {
+        let (liberado, tem) =
+            crate::senha::situacao(dados, i.user.id.get(), DateTime::now().timestamp_millis())
+                .await;
+        if !liberado {
+            corpo = crate::senha::modal_da_senha(tem, "jogo", "0");
+        }
+    }
+    let _ = sc
+        .http
+        .create_interaction_response(i.id, &i.token, &corpo, vec![])
+        .await;
+    Ok(())
+}
+
+/// `handleModalTempban`: registro já aceito, sem botões, no canal das provas; a punição vai
+/// direto para o jogo. Com link, corrige a punição da denúncia.
+pub async fn modal_tempban(ctx: &Context, dados: &Dados, e: EnvioFormulario) {
+    let _ = e.adiar(&ctx.http).await;
+    let Some(guild) = e.guild_id else { return };
+    let config = config(dados, guild).await;
+    let (responsavel, _) = papeis(config.as_ref(), &e.cargos);
+    if !responsavel && !crate::bloqueio::eh_dono(e.usuario_id) {
+        let _ = e
+            .editar(&ctx.http, "🚫 Só o responsável usa o /tempban.")
+            .await;
+        return;
+    }
+    if !crate::senha::senha_do_jogo_liberada(dados, config.as_ref(), e.usuario_id).await {
+        let _ = e.editar(&ctx.http, crate::senha::SENHA_VENCEU).await;
+        return;
+    }
+    let Some(canal) = canal_fixo(ctx, config.as_ref()).await else {
+        let _ = e
+            .editar(&ctx.http, "❌ Canal das provas da staff não configurado.")
+            .await;
+        return;
+    };
+    let form = match ler_formulario(
+        e.campo("id").unwrap_or_default(),
+        e.campo("motivo").unwrap_or_default(),
+        e.campo("provas").unwrap_or_default(),
+    ) {
+        Ok(f) => f,
+        Err(erro) => {
+            let _ = e.editar(&ctx.http, &erro).await;
+            return;
+        }
+    };
+    // Vai direto para o jogo: o motivo precisa estar na tabela (escolhe tempo e avisos).
+    let tabela = motivos::obter_tabela(&dados.banco)
+        .await
+        .unwrap_or_else(|_| motivos::tabela_padrao());
+    let regra = motivos::classificar(&form.motivo, &tabela);
+    if regra.regra.is_empty() {
+        let texto = format!(
+            "❌ O motivo **{}** não está na tabela de motivos. Cadastre o motivo e o tempo em **Motivos de punição** no site e tente de novo.",
+            cortar(&form.motivo, 100)
+        );
+        let _ = e.editar(&ctx.http, &texto).await;
+        return;
+    }
+    let punicao = motivos::punicao_do_motivo(&regra);
+    let quem = crate::ponte::punicao::Quem {
+        id: e.usuario_id.to_string(),
+        nome: e.nome_exibido.clone(),
+    };
+    let digitado = e.campo("link").unwrap_or_default().trim().to_owned();
+    if !digitado.is_empty() {
+        let texto = tempban_pelo_link(ctx, dados, guild, &digitado, &form, &punicao, &quem).await;
+        let _ = e.editar(&ctx.http, &texto).await;
+        return;
+    }
+    let agora = DateTime::now().timestamp_millis();
+    let mut novo = documento_novo(
+        guild,
+        (e.usuario_id, &e.nome_exibido),
+        &form,
+        &punicao,
+        e.anexos.len(),
+        agora,
+    );
+    aceito_por(
+        &mut novo,
+        &quem,
+        &form.contas.join("+"),
+        &form.motivo,
+        agora,
+    );
+    let Some(id) = gravar(dados, novo).await else {
+        let _ = e
+            .editar(&ctx.http, "❌ Erro ao registrar. Tente novamente.")
+            .await;
+        return;
+    };
+    let status = format!("`Aceita` por <@{}>", e.usuario_id);
+    let publicado = publicar_registro(
+        ctx,
+        dados,
+        canal,
+        id,
+        Novo {
+            guild,
+            staff: e.usuario_id,
+            form: &form,
+            punicao: &punicao,
+            anexos: &e.anexos,
+            status: &status,
+            botoes: false,
+        },
+    )
+    .await;
+    let (topico, dms) = match publicado {
+        Ok((_, t, d)) => (t, d),
+        Err(erro) => {
+            tracing::error!(%erro, "/tempban: erro ao publicar");
+            let _ = e
+                .editar(&ctx.http, "❌ Erro ao registrar. Tente novamente.")
+                .await;
+            return;
+        }
+    };
+    // O resultado no jogo só aparece para quem usou o comando.
+    let d = dados
+        .banco
+        .principal("denunciastaffs")
+        .find_one(doc! { "_id": id })
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let jogo = mandar_para_o_jogo(ctx, dados, &d, &quem).await;
+    let _ = publicar_painel(ctx, dados, guild, canal).await;
+    let com_topico = topico.map_or(String::new(), |t| format!(" com o tópico <#{t}>"));
+    let enviadas = if dms > 0 {
+        format!("\n📨 {dms} DM(s) enviada(s).")
+    } else {
+        String::new()
+    };
+    let _ = e
+        .editar(
+            &ctx.http,
+            &format!("✅ Tempban registrado{com_topico}.\n{jogo}{enviadas}"),
+        )
+        .await;
+}
+
+/// Marca o documento novo como já aceito por `quem` (o /tempban não tem botões).
+fn aceito_por(
+    d: &mut Document,
+    quem: &crate::ponte::punicao::Quem,
+    acusado: &str,
+    motivo: &str,
+    agora: i64,
+) {
+    d.insert("status", "aceita");
+    d.insert(
+        "decididoPor",
+        doc! { "id": &quem.id, "nome": &quem.nome, "em": DateTime::from_millis(agora) },
+    );
+    d.insert("acusadoAceite", acusado);
+    d.insert("motivoAceite", motivo);
+    d.insert(
+        "cadeia",
+        doc! { "canalId": "", "msgId": "", "status": "aceita" },
+    );
+}
+
+async fn gravar(dados: &Dados, d: Document) -> Option<ObjectId> {
+    match dados.banco.principal("denunciastaffs").insert_one(d).await {
+        Ok(r) => r.inserted_id.as_object_id(),
+        Err(erro) => {
+            tracing::error!(%erro, "provas da staff: erro ao gravar");
+            None
+        }
+    }
+}
+
+/// `tempbanPeloLink`: a punição da denúncia aceita é refeita com o ID e o motivo do
+/// formulário e, no modo gamemode, já vai para o jogo. Devolve a resposta.
+async fn tempban_pelo_link(
+    ctx: &Context,
+    dados: &Dados,
+    guild: u64,
+    digitado: &str,
+    form: &Formulario,
+    punicao: &str,
+    quem: &crate::ponte::punicao::Quem,
+) -> String {
+    use crate::ponte::punicao::Aceite;
+    let Some((g, canal, msg)) = super::link::ler_link(digitado) else {
+        return "❌ Link inválido: cole o link do tópico ou da mensagem da denúncia.".into();
+    };
+    if g != guild {
+        return "❌ Esse link é de outro servidor.".into();
+    }
+    let guild_txt = guild.to_string();
+    let Some(achada) =
+        crate::ponte::desbanir::denuncia_pelo_link(dados, &guild_txt, canal, msg).await
+    else {
+        return "❌ Não achei a denúncia desse link.".into();
+    };
+    let Ok(did) = achada.get_object_id("_id") else {
+        return "❌ Não achei a denúncia desse link.".into();
+    };
+    let original = match dados.banco.denuncias().find_one(doc! { "_id": did }).await {
+        Ok(Some(d)) => Some(d),
+        _ => dados
+            .banco
+            .principal("denunciastaffs")
+            .find_one(doc! { "_id": did })
+            .await
+            .ok()
+            .flatten(),
+    };
+    if original.as_ref().and_then(|o| o.get_str("status").ok()) != Some("aceita") {
+        return "❌ Essa denúncia ainda não foi aceita. Aceite ela antes de mandar a punição ao jogo.".into();
+    }
+    let acusado = form.contas.join("+");
+    let mut denuncia = achada.clone();
+    denuncia.insert("guildId", &guild_txt);
+    denuncia.insert("acusadoId", &acusado);
+    denuncia.insert("motivoAceite", &form.motivo);
+    let mut aceite =
+        crate::ponte::punicao::registrar_aceite(ctx, dados, &denuncia, "canal_staff", quem, None)
+            .await;
+    if let Some(Aceite::JaExistia { status, .. }) = &aceite
+        && status == "executando"
+    {
+        return "ℹ️ A punição dessa denúncia já foi enviada ao jogo e está esperando a resposta. Espere o resultado no Relatório de punições antes de mandar de novo.".into();
+    }
+    let mut titulo = "Punição da denúncia atualizada";
+    if let Some(Aceite::JaExistia { status, .. }) = &aceite
+        && status != "aceita"
+    {
+        // Já aplicada (ou cancelada sem dar para refazer): vira uma punição nova, ligada à
+        // mesma denúncia (link e tópico), só com o que o formulário mandou.
+        let agora = DateTime::now().timestamp_millis();
+        let mut novo = documento_novo(
+            guild,
+            (quem.id.parse().unwrap_or(0), &quem.nome),
+            form,
+            punicao,
+            0,
+            agora,
+        );
+        novo.insert("provas", "");
+        aceito_por(&mut novo, quem, &acusado, &form.motivo, agora);
+        for k in ["channelId", "messageId", "threadId"] {
+            novo.insert(k, achada.get_str(k).unwrap_or_default());
+        }
+        let Some(id) = gravar(dados, novo.clone()).await else {
+            return "❌ Erro ao registrar. Tente novamente.".into();
+        };
+        novo.insert("_id", id);
+        denuncia = como_denuncia(&novo);
+        aceite = crate::ponte::punicao::registrar_aceite(
+            ctx,
+            dados,
+            &denuncia,
+            "canal_staff",
+            quem,
+            None,
+        )
+        .await;
+        titulo = "Punição nova da denúncia (a anterior já tinha sido aplicada)";
+    } else {
+        let _ = dados
+            .banco
+            .denuncias()
+            .update_one(
+                doc! { "_id": did },
+                doc! { "$set": { "acusadoId": &acusado, "motivoAceite": &form.motivo } },
+            )
+            .await;
+    }
+    let envio = match (&aceite, denuncia.get_object_id("_id")) {
+        (Some(_), Ok(id)) => {
+            crate::ponte::punicao::enviar_no_aceite(ctx, dados, &guild_txt, id, quem).await
+        }
+        _ => None,
+    };
+    if let Some(Err(erro)) = &envio {
+        tracing::warn!(
+            "[PonteGm] /tempban pelo link da denúncia {did} não foi para a gamemode: {erro}"
+        );
+    }
+    format!(
+        "✅ {titulo}: {acusado} por ({}).\n{}",
+        cortar(&form.motivo, 200),
+        resultado_no_jogo(aceite.as_ref(), envio.as_ref())
+    )
 }
 
 #[cfg(test)]
@@ -1164,5 +1624,52 @@ mod testes {
         assert_eq!(papeis(Some(&c), &[2]), (false, true));
         assert_eq!(papeis(Some(&c), &[3]), (false, false));
         assert_eq!(papeis(None, &[1]), (false, false));
+    }
+
+    #[test]
+    fn resultado_e_formulario_do_tempban() {
+        use crate::ponte::punicao::{Aceite, Envio};
+        let ban0 = doc! { "alvos": [{ "cmd": "ban", "tempo": 0 }] };
+        let ban3 = doc! { "alvos": [{ "cmd": "ban", "tempo": 3 }] };
+        assert_eq!(
+            resultado_no_jogo(Some(&Aceite::SoRegistro), None),
+            "📝 Motivo neutro: só visual, não vai para o jogo."
+        );
+        assert_eq!(
+            resultado_no_jogo(Some(&Aceite::Criado(ban0.clone())), None),
+            "🔨 Ban permanente: a conta já está sendo banida no jogo."
+        );
+        let erro: Result<Envio, String> = Err("Sem conexão.".into());
+        assert!(
+            resultado_no_jogo(Some(&Aceite::Criado(ban0)), Some(&erro))
+                .starts_with("⚠️ Não foi para a gamemode: Sem conexão. Use")
+        );
+        let ok: Result<Envio, String> = Ok(Envio {
+            pedidos: 2,
+            teste: true,
+        });
+        assert_eq!(
+            resultado_no_jogo(Some(&Aceite::Criado(ban3.clone())), Some(&ok)),
+            "📤 Enviada à gamemode (2 pedido(s)). 🧪 Modo teste: só simula."
+        );
+        assert_eq!(
+            resultado_no_jogo(Some(&Aceite::Atualizada(ban3)), None),
+            "⏳ Esperando envio ao jogo no Relatório de punições."
+        );
+        let ja = Aceite::JaExistia {
+            aceito_por: String::new(),
+            status: "aceita".into(),
+        };
+        assert_eq!(
+            resultado_no_jogo(Some(&ja), None),
+            "ℹ️ Esta punição já estava na fila do jogo."
+        );
+        assert_eq!(resultado_no_jogo(None, None), SEM_PONTE);
+        let m = modal_do_tempban();
+        assert_eq!(m["data"]["custom_id"], MODAL_TEMPBAN);
+        let campos = m["data"]["components"].as_array().expect("campos");
+        assert_eq!(campos.len(), 5);
+        assert_eq!(campos[3]["components"][0]["custom_id"], "link");
+        assert_eq!(campos[4]["type"], 18);
     }
 }

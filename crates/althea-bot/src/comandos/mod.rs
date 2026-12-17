@@ -22,6 +22,7 @@ pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
         rank::rank(),
         rank::rank_prefixo(),
         provastaff::provastaff(),
+        provastaff::tempban(),
         link::link(),
         crate::ponte::desbanir::desbanir_slash(),
         painel::painel(),
