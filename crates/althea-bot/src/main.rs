@@ -12,6 +12,7 @@ mod bloqueio;
 mod comandos;
 mod config;
 mod dm;
+mod espelhos;
 mod estado;
 mod formulario;
 mod isentos;
@@ -243,6 +244,7 @@ async fn eventos(
             auto_finalizador::iniciar(ctx.clone(), dados);
             ranking_diario::iniciar(ctx.clone(), dados);
             membros::iniciar(ctx.clone(), dados);
+            espelhos::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,

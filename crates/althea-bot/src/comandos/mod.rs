@@ -17,6 +17,7 @@ use crate::estado::{Dados, Erro};
 pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
     vec![
         status::status(),
+        status::status_prefixo(),
         denuncia::denuncia(),
         rank::rank(),
         rank::rank_prefixo(),

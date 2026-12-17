@@ -390,6 +390,34 @@ pub async fn status(ctx: Contexto<'_>) -> Result<(), Erro> {
     Ok(())
 }
 
+/// `!status`: só administrador; os outros não recebem resposta.
+#[poise::command(prefix_command, guild_only, rename = "status")]
+pub async fn status_prefixo(ctx: Contexto<'_>) -> Result<(), Erro> {
+    let admin = match ctx.author_member().await {
+        Some(m) => m
+            .permissions
+            .or_else(|| ctx.guild().map(|g| g.member_permissions(&m)))
+            .is_some_and(|p| p.contains(Permissions::ADMINISTRATOR)),
+        None => false,
+    };
+    if !admin {
+        return Ok(());
+    }
+    let ws = latencia_ms(Some(ctx.ping().await));
+    let painel = montar_painel(ctx.serenity_context(), ctx.data(), ws).await;
+    ctx.send(
+        poise::CreateReply::default()
+            .embed(embed(&painel))
+            .components(botoes())
+            .reply(true),
+    )
+    .await?;
+    if let Some(g) = ctx.guild_id() {
+        alertar(ctx.serenity_context(), ctx.data(), g.get(), &painel).await;
+    }
+    Ok(())
+}
+
 /// Botões do /status. `ws` é a latência do gateway agora.
 pub async fn botao(
     ctx: &Context,

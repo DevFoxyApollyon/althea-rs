@@ -23,7 +23,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); Corrigir dados, Abrir Ticket e avaliação do atendimento também; falta: Aceitar da Cadeia Staff e refazer a punição na fila ao corrigir (ponte, etapa 7). Pronto quando: denúncia completa num servidor de teste |
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
-| 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | 🟡 eventos de mensagem e log da apagada feitos; falta o resto |
+| 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node; inclui `/tempban`, senha da staff e o envio ao jogo do aceite das provas da staff |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
@@ -60,7 +60,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `Handlers/leiaAvisoHandler.js` ✅ aviso no fim do canal (`denuncia_envio.rs`)
 - [x] `Handlers/memberEvents.js` ✅ (`membros.rs`: apelido, apelido de volta ao entrar, bloqueio de quem tira o dono)
 - [x] `Handlers/messageDeleteHandler.js` ✅ (`apagadas.rs`; as mensagens dos canais de denúncia ficam guardadas por 30 minutos, como o cache do Node)
-- [ ] `Handlers/messageEvents.js` 🟡 `mensagens.rs`: registro e espelhos das mensagens, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; falta o aviso ao site (etapa 8) e o bloqueio do dono nos comandos "!"
+- [ ] `Handlers/messageEvents.js` 🟡 `mensagens.rs`: registro e espelhos das mensagens, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; falta o aviso ao site (etapa 8); bloqueado não usa "!" (checagem do poise)
 - [ ] `Handlers/ponteGamemode.js` ⏳
 - [ ] `Handlers/statusDenuncia/acoesStatus.js` 🟡 Analisar, Recusar, `log_recusar_` ✅; `log_aceitar_` e recusa por mensagem/desfeita com a ponte (etapa 7)
 - [x] `Handlers/statusDenuncia/adicionarJogador.js` ✅
@@ -254,14 +254,14 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
 - [x] `utils/avisoResposta.js` ✅ (`mensagens.rs`)
 - [ ] `utils/batimento.js` ⏳
-- [ ] `utils/commands.js` 🟡 prefixo `!` ligado; `!denuncia` feito, faltam `!rank`, `!painel`, `!status`
+- [x] `utils/commands.js` ✅ `!rank`, `!denuncia`, `!painel` e `!status`
 - [x] `utils/configCache.js` ✅ `servidor.rs` (`CacheConfig`)
 - [x] `utils/dateUtils.js` ✅ `util.rs` (falta `getWeekDates`, vem com o rank)
 - [x] `utils/denunciaMensagens.js` ✅ (`banco.rs` e `mensagens.rs`)
 - [ ] `utils/denunciasTravadas.js` ⏳
 - [x] `utils/dmSegura.js` ✅ `dm.rs`
 - [ ] `utils/env.js` ⏳
-- [ ] `utils/espelhos.js` 🟡 `fecharEspelhos` ✅; limpeza periódica na etapa 9
+- [ ] `utils/espelhos.js` 🟡 `fecharEspelhos` e a limpeza de hora em hora (`espelhos.rs`) ✅; o resumo para o site vem com o site (etapa 8)
 - [x] `utils/esperas.js` ✅ `servidor.rs`
 - [ ] `utils/eventosDenuncia.js` ⏳
 - [x] `utils/exportUtils.js` ✅
