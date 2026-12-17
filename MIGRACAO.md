@@ -68,7 +68,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `Handlers/statusDenuncia/mensagensStatus.js` ✅
 - [x] `Handlers/statusDenuncia/modalPunicao.js` ✅ (envio ao jogo no aceite vem com a ponte, etapa 7)
 - [x] `Handlers/statusDenuncia/reivindicar.js` ✅
-- [ ] `Handlers/ticketExterno.js` 🟡 o botão "Abrir Ticket" aparece; o clique vem na 3c
+- [x] `Handlers/ticketExterno.js` ✅ (`comandos/denuncia_extras.rs`)
 - [x] `commands/denuncia.js` ✅ `comandos/denuncia.rs` e `denuncia_envio.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile, formulário com anexos (lido cru, ver `formulario.rs`), envio completo (tópico privado ou público, espelhos, anexos, motivo crítico, denúncias em massa, DM ao acusado, aviso no fim do canal), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta só `liberarTopicosPrivadosNoServidor` ao ligar e ao salvar o painel (etapa 6)
 - [ ] `commands/desbanir.js` ⏳
 - [ ] `commands/link.js` ⏳
@@ -237,7 +237,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/PonteUso.js` ⏳
 - [ ] `models/RascunhoDenuncia.js` ⏳
 - [ ] `models/SenhaStaff.js` ⏳
-- [ ] `models/StaffProfile.js` ⏳
+- [ ] `models/StaffProfile.js` 🟡 nota da avaliação ✅ (mesmo upsert); resto na etapa 5
 - [ ] `models/Strike.js` ⏳
 - [ ] `models/Sugestao.js` ⏳
 - [ ] `models/TesteResposta.js` ⏳
