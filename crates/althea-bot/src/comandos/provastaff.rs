@@ -993,7 +993,7 @@ pub fn como_denuncia(d: &Document) -> Document {
 pub async fn recusar_na_cadeia(
     ctx: &Context,
     dados: &Dados,
-    c: &ComponentInteraction,
+    c: &super::status_denuncia::Clique<'_>,
     r: &Resposta,
     d: &Document,
 ) {
@@ -1014,7 +1014,7 @@ pub async fn recusar_na_cadeia(
         r.dizer("ℹ️ Esta confirmação já foi processada.").await;
         return;
     }
-    let mut msg = (*c.message).clone();
+    let mut msg = c.message.clone();
     let texto = format!(
         "{}\n❌ Recusada na Cadeia Staff ||{}|| por <@{}>",
         msg.content,

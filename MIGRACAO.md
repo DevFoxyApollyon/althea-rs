@@ -24,7 +24,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
-| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | 🟡 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Falta: `/desbanir`, `/tempban`, `/ponte`, senha da staff, envio do aceite das provas |
+| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | 🟡 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). Falta: `/desbanir`, `/tempban`, `/ponte`, envio do aceite das provas |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
@@ -236,7 +236,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/PonteServidor.js` ⏳
 - [ ] `models/PonteUso.js` ⏳
 - [ ] `models/RascunhoDenuncia.js` ⏳
-- [ ] `models/SenhaStaff.js` ⏳
+- [x] `models/SenhaStaff.js` → `senha.rs` (`senhastaffs`, banco principal)
 - [ ] `models/StaffProfile.js` 🟡 nota da avaliação ✅ (mesmo upsert); resto na etapa 5
 - [x] `models/Strike.js` ✅ (`strikes.rs`)
 - [ ] `models/Sugestao.js` ⏳
@@ -282,7 +282,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/retencaoDados.js` ⏳
 - [ ] `utils/saudeBanco.js` ⏳
 - [ ] `utils/secondaryDb.js` ⏳
-- [ ] `utils/senhaStaff.js` ⏳
+- [x] `utils/senhaStaff.js` → `senha.rs` (scrypt igual ao Node; o hash do Node confere no Rust)
 - [ ] `utils/smartCache.js` ⏳
 - [x] `utils/strikeWords.js` ✅ (`strikes.rs`)
 - [ ] `utils/testesObrigatorios.js` ⏳

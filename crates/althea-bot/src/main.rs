@@ -25,6 +25,11 @@ mod motivos;
 )]
 mod ponte;
 mod ranking_diario;
+#[allow(
+    dead_code,
+    reason = "etapa 7 em andamento: /desbanir, /tempban e /ponte usam o resto"
+)]
+mod senha;
 mod servidor;
 mod strikes;
 mod util;
@@ -394,6 +399,11 @@ async fn eventos(
                 && ponte::editar::e_componente(&c.data.custom_id)
             {
                 ponte::editar::componente(ctx, dados, c).await;
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && senha::e_modal(&m.data.custom_id)
+            {
+                senha::modal(ctx, dados, m).await;
             }
             if let serenity::Interaction::Modal(m) = interaction
                 && ponte::editar::e_modal(&m.data.custom_id)

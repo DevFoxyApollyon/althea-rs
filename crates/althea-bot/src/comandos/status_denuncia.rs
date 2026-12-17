@@ -933,10 +933,16 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         "add_player" => abrir_add_player(ctx, dados, &acao, &r).await,
         s @ ("analiser" | "aceitar" | "recusar") => mudar_status(ctx, dados, &acao, &r, s).await,
         id if id.starts_with(PREFIXO_LOG_RECUSAR) => {
-            recusar_pela_cadeia(ctx, dados, c, &acao, &r).await
+            let clique = Clique::de_botao(c, PREFIXO_LOG_RECUSAR);
+            if senha_da_cadeia(ctx, dados, c, &r, "recusar", clique.message_id).await {
+                recusar_pela_cadeia(ctx, dados, &clique, &acao, &r).await;
+            }
         }
         id if id.starts_with(PREFIXO_LOG_ACEITAR) => {
-            aceitar_pela_cadeia(ctx, dados, c, &acao, &r).await
+            let clique = Clique::de_botao(c, PREFIXO_LOG_ACEITAR);
+            if senha_da_cadeia(ctx, dados, c, &r, "aceitar", clique.message_id).await {
+                aceitar_pela_cadeia(ctx, dados, &clique, &acao, &r).await;
+            }
         }
         _ => {}
     }
@@ -2256,21 +2262,120 @@ pub async fn recusar(
 static ACEITES_DA_CADEIA: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<u64>>> =
     std::sync::LazyLock::new(Default::default);
 
-/// "Aceitar" da Cadeia Staff (`executarAcaoDaCadeia` + `handleLogAceitarButton`): marca a
-/// confirmação, põe a punição na fila da gamemode e já envia.
-async fn aceitar_pela_cadeia(
+/// O clique no Aceitar ou Recusar da Cadeia Staff: pelo botão ou depois do formulário da
+/// senha (a mensagem é a da Cadeia Staff nos dois casos).
+pub struct Clique<'a> {
+    pub message: &'a Message,
+    pub user: &'a serenity::User,
+    pub member: Option<&'a serenity::Member>,
+    pub token: &'a str,
+    pub channel_id: ChannelId,
+    /// O id da mensagem da denúncia (no fim do customId do botão).
+    pub message_id: &'a str,
+}
+
+impl<'a> Clique<'a> {
+    fn de_botao(c: &'a ComponentInteraction, prefixo: &str) -> Self {
+        Self {
+            message: &c.message,
+            user: &c.user,
+            member: c.member.as_ref(),
+            token: &c.token,
+            channel_id: c.channel_id,
+            message_id: c.data.custom_id.trim_start_matches(prefixo),
+        }
+    }
+}
+
+/// Depois do formulário da senha: faz o Aceitar ou o Recusar que a pessoa clicou.
+pub async fn acao_da_cadeia_pela_senha(
+    ctx: &Context,
+    dados: &Dados,
+    m: &ModalInteraction,
+    acao: &str,
+    message_id: &str,
+    r: &Resposta,
+) {
+    let (Some(guild), Some(msg)) = (m.guild_id, m.message.as_deref()) else {
+        return;
+    };
+    let a = Acao {
+        guild_id: guild.get(),
+        topico: m.channel_id,
+        staff: Staff::de_membro(&m.user, m.member.as_ref()),
+        clicada: Some(msg.clone()),
+        url_clicada: msg.link(),
+    };
+    let c = Clique {
+        message: msg,
+        user: &m.user,
+        member: m.member.as_ref(),
+        token: &m.token,
+        channel_id: m.channel_id,
+        message_id,
+    };
+    if acao == "aceitar" {
+        aceitar_pela_cadeia(ctx, dados, &c, &a, r).await;
+    } else {
+        recusar_pela_cadeia(ctx, dados, &c, &a, r).await;
+    }
+}
+
+/// Senha da Cadeia Staff ligada e vencida: só o responsável segue, e abre o formulário.
+/// Devolve true se a ação pode seguir agora.
+async fn senha_da_cadeia(
     ctx: &Context,
     dados: &Dados,
     c: &ComponentInteraction,
-    a: &Acao,
     r: &Resposta,
-) {
+    acao: &str,
+    message_id: &str,
+) -> bool {
+    let config = dados
+        .banco
+        .config_do_servidor(c.guild_id.map_or(0, |g| g.get()))
+        .await
+        .ok()
+        .flatten();
+    if !crate::senha::senha_ativa(config.as_ref()) {
+        return true;
+    }
+    let cargo = config.as_ref().and_then(|c| c.cargos.responsavel_admin);
+    let tem = cargo.is_some_and(|cargo| {
+        c.member
+            .as_ref()
+            .is_some_and(|m| m.roles.iter().any(|x| x.get() == cargo))
+    });
+    if !tem {
+        let nome = cargo.map_or("`Responsável Admin não configurado`".to_owned(), |c| {
+            format!("<@&{c}>")
+        });
+        r.dizer(&format!("❌ Apenas o cargo {nome} pode usar estes botões."))
+            .await;
+        return false;
+    }
+    let (liberado, tem_senha) =
+        crate::senha::situacao(dados, c.user.id.get(), DateTime::now().timestamp_millis()).await;
+    if liberado {
+        return true;
+    }
+    let _ = ctx
+        .http
+        .create_interaction_response(
+            c.id,
+            &c.token,
+            &crate::senha::modal_da_senha(tem_senha, acao, message_id),
+            vec![],
+        )
+        .await;
+    false
+}
+
+/// "Aceitar" da Cadeia Staff (`executarAcaoDaCadeia` + `handleLogAceitarButton`): marca a
+/// confirmação, põe a punição na fila da gamemode e já envia.
+async fn aceitar_pela_cadeia(ctx: &Context, dados: &Dados, c: &Clique<'_>, a: &Acao, r: &Resposta) {
     r.adiar().await;
-    let message_id = c
-        .data
-        .custom_id
-        .trim_start_matches(PREFIXO_LOG_ACEITAR)
-        .to_owned();
+    let message_id = c.message_id.to_owned();
     let guild = a.guild_id.to_string();
     let denuncia = dados
         .banco
@@ -2329,7 +2434,7 @@ async fn aceitar_pela_cadeia(
 async fn aceitar_na_cadeia(
     ctx: &Context,
     dados: &Dados,
-    c: &ComponentInteraction,
+    c: &Clique<'_>,
     a: &Acao,
     r: &Resposta,
     denuncia: &Document,
@@ -2474,7 +2579,7 @@ async fn aceitar_na_cadeia(
     }
     r.dizer(&format!("✅ Cadeia staff aceita{linha}")).await;
     let http = ctx.http.clone();
-    let token = c.token.clone();
+    let token = c.token.to_owned();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(5)).await;
         if let Err(erro) = http.delete_original_interaction_response(&token).await
@@ -2486,13 +2591,7 @@ async fn aceitar_na_cadeia(
 }
 
 /// "Recusar" da Cadeia Staff (`handleLogRecusarButton`), só para o responsável.
-async fn recusar_pela_cadeia(
-    ctx: &Context,
-    dados: &Dados,
-    c: &ComponentInteraction,
-    a: &Acao,
-    r: &Resposta,
-) {
+async fn recusar_pela_cadeia(ctx: &Context, dados: &Dados, c: &Clique<'_>, a: &Acao, r: &Resposta) {
     r.adiar().await;
     let config = dados
         .banco
@@ -2510,7 +2609,7 @@ async fn recusar_pela_cadeia(
         return;
     }
     let Some(config) = config else { return };
-    let message_id = c.data.custom_id.trim_start_matches(PREFIXO_LOG_RECUSAR);
+    let message_id = c.message_id;
     let d = dados
         .banco
         .denuncias()

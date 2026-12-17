@@ -31,6 +31,8 @@ tokio.workspace = true
 tracing.workspace = true
 uuid = { version = "1.26.1", features = ["v4"] }
 zip = { version = "7.3.0", default-features = false, features = ["deflate"] }
+scrypt = { version = "0.12.0", default-features = false }
+rand = "0.10.5"
 
 [lints]
 workspace = true
