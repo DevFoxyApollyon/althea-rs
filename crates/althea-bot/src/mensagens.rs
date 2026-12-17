@@ -2,7 +2,7 @@
 //! `utils/avisoResposta.js`, `utils/restricaoTopicos.js` (quem fala no tópico) e
 //! `utils/youtubeUtils.js` (vídeo removido no canal de denúncia), na ordem do Node.
 //!
-//! Ficam para depois: o log da mensagem apagada (`messageDeleteHandler`), os avisos
+//! O log da mensagem apagada fica em `apagadas.rs`. Ficam para depois: os avisos
 //! ao site (SSE e notificações do navegador, etapa 8) e o bloqueio do dono nos
 //! comandos com "!" (painel, etapa 6).
 
@@ -773,6 +773,14 @@ pub async fn criada(ctx: &Context, dados: &Dados, m: &Message) {
     let config = config_ou_vazia(dados, guild).await;
     let info = canal(ctx, m.channel_id).await;
     let topico = info.as_ref().is_some_and(eh_topico);
+    let pai = info
+        .as_ref()
+        .filter(|c| eh_topico(c))
+        .and_then(|c| c.parent_id)
+        .map(|p| p.get());
+    if !m.author.bot && crate::apagadas::vale_guardar(&config, m.channel_id.get(), pai) {
+        crate::apagadas::guardar(m);
+    }
     if topico {
         no_topico(ctx, dados, m, guild).await;
     }
@@ -893,6 +901,9 @@ pub async fn editada(
         }
         atual = Some(m);
     }
+    if let Some(m) = atual.as_ref().or(nova) {
+        crate::apagadas::atualizar(m);
+    }
     // verificaEdicao: só quando o texto mudou.
     let Some(conteudo) = evento.content.as_deref() else {
         return;
@@ -931,6 +942,7 @@ pub async fn apagada(
     if canal(ctx, canal_id).await.as_ref().is_some_and(eh_topico) {
         marcar_mensagem_apagada(dados, guild, canal_id, m).await;
     }
+    crate::apagadas::tratar(ctx, dados, canal_id, m, Some(guild)).await;
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 // O documento da denúncia tem muitos campos para o `doc!`.
 #![recursion_limit = "256"]
 
+mod apagadas;
 mod auto_finalizador;
 mod banco;
 mod comandos;
