@@ -93,7 +93,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 
 - [ ] `services/bloqueioBot.js` 🟡 (`bloqueio.rs`: barra comandos, botões e formulários, e bloqueia quem tira o dono; a lista na tela vem com o painel da ponte)
-- [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`, `voltarParaCadeiaStaff`, `reclassificarFila`; falta `refazerSemJogador`
+- [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`, `voltarParaCadeiaStaff`, `reclassificarFila`, `refazerSemJogador` e `fecharBansJaSetados` (ao ligar)
 - [ ] `services/ponteSamp/acessoAdmin.js` ⏳
 - [x] `services/ponteSamp/alertasGm.js` → `ponte/alertas.rs` (selo, IP bloqueado e devoluções chegam pelos eventos da API)
 - [ ] `services/ponteSamp/aoVivo.js` ⏳

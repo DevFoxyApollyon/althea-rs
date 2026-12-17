@@ -257,6 +257,17 @@ async fn ja_tem_registro(dados: &Dados, pedido: &Document) -> bool {
 
 /// `registrarAplicada`.
 pub async fn registrar_aplicada(dados: &Dados, pedido: &Document, conexao: &str, d: &Document) {
+    registrar_aplicada_em(dados, pedido, conexao, d, DateTime::now()).await;
+}
+
+/// `registrarAplicada` com a hora do registro (a da resposta, ao fechar bans antigos).
+pub async fn registrar_aplicada_em(
+    dados: &Dados,
+    pedido: &Document,
+    conexao: &str,
+    d: &Document,
+    em: DateTime,
+) {
     let Some(col) = dados.banco.secundaria("pontepunicoes") else {
         return;
     };
@@ -281,7 +292,7 @@ pub async fn registrar_aplicada(dados: &Dados, pedido: &Document, conexao: &str,
         } else {
             ""
         },
-        DateTime::now(),
+        em,
     );
     let pid = pedido.get("punicaoId").cloned().unwrap_or(Bson::Null);
     let _ = col

@@ -1689,6 +1689,154 @@ pub async fn reclassificar_fila(
     enviadas
 }
 
+/// Ao ligar (uma vez, com a ponte ligada): fecha os bans antigos já setados e refaz as
+/// punições sem jogador.
+pub fn arrumar_ao_ligar(ctx: Context, dados: &'static Dados) {
+    static FEITO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !ponte_ligada() || FEITO.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async move {
+        let n = fechar_bans_ja_setados(&ctx, dados).await;
+        if n > 0 {
+            tracing::info!(n, "bans permanentes já setados fechados como aplicados");
+        }
+        let n = refazer_sem_jogador(&ctx, dados).await;
+        if n > 0 {
+            tracing::info!(n, "punições sem jogador refeitas");
+        }
+    });
+}
+
+/// `refazerSemJogador` (ao ligar): punição aceita sem nenhum jogador ativo é refeita
+/// com os jogadores da denúncia.
+pub async fn refazer_sem_jogador(ctx: &Context, dados: &Dados) -> usize {
+    let Some(col) = colecao(dados, "pontepunicoes") else {
+        return 0;
+    };
+    let lista: Vec<Document> = match col.find(doc! { "status": "aceita" }).limit(300).await {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => return 0,
+    };
+    let mut refeitas = 0;
+    for p in lista.iter().filter(|p| alvos_ativos(p).is_empty()) {
+        if refazer_jogadores(ctx, dados, p).await.is_some() {
+            refeitas += 1;
+        }
+    }
+    refeitas
+}
+
+/// `fecharBansJaSetados` (ao ligar): punições antigas paradas com a conta já banida
+/// (JA_BANIDO, antes de contar como aplicado) passam a aplicadas.
+pub async fn fechar_bans_ja_setados(ctx: &Context, dados: &Dados) -> usize {
+    let (Some(col), Some(pedidos)) = (
+        colecao(dados, "pontepunicoes"),
+        colecao(dados, "pontepedidosgm"),
+    ) else {
+        return 0;
+    };
+    let pendentes: Vec<Document> = match col
+        .find(doc! { "status": "aceita" })
+        .sort(doc! { "criadoEm": 1 })
+        .limit(200)
+        .await
+    {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => return 0,
+    };
+    let mut fechadas = 0;
+    for punicao in pendentes {
+        let ativos = alvos_ativos(&punicao);
+        if ativos.is_empty() || !ativos.iter().all(|a| txt(a, "cmd") == "ban") {
+            continue;
+        }
+        let Ok(pid) = punicao.get_object_id("_id") else {
+            continue;
+        };
+        let lista: Vec<Document> = match pedidos
+            .find(doc! { "punicaoId": pid })
+            .sort(doc! { "rodada": -1 })
+            .await
+        {
+            Ok(c) => c.try_collect().await.unwrap_or_default(),
+            Err(_) => continue,
+        };
+        let ultimos: Vec<Option<&Document>> = ativos
+            .iter()
+            .map(|a| {
+                let id = a.get_object_id("_id").ok();
+                lista.iter().find(|p| p.get_object_id("alvoId").ok() == id)
+            })
+            .collect();
+        if !ultimos.iter().all(|p| p.is_some_and(ban_ja_banido)) {
+            continue;
+        }
+        let ultimos: Vec<&Document> = ultimos.into_iter().flatten().collect();
+        let conexao = match (
+            colecao(dados, "ponteconexoesgm"),
+            ultimos[0].get_object_id("conexaoId"),
+        ) {
+            (Some(c), Ok(id)) => c
+                .find_one(doc! { "_id": id })
+                .projection(doc! { "nome": 1 })
+                .await
+                .ok()
+                .flatten()
+                .map(|d| txt(&d, "nome")),
+            _ => None,
+        }
+        .unwrap_or_else(|| "gamemode".into());
+        // Só quem tomou a punição ainda: protege de duas instâncias ao mesmo tempo.
+        let tomada = col
+            .find_one_and_update(
+                doc! { "_id": pid, "status": "aceita" },
+                doc! { "$set": { "status": "executando", "executor": "gamemode" }, "$inc": { "versao": 1 } },
+            )
+            .await
+            .ok()
+            .flatten();
+        if tomada.is_none() {
+            continue;
+        }
+        let resultado: Vec<Document> = punicao
+            .get_array("resultado")
+            .map(|a| a.iter().filter_map(|b| b.as_document().cloned()).collect())
+            .unwrap_or_default();
+        for p in &ultimos {
+            let alvo = p.get_object_id("alvoId").ok();
+            if resultado.iter().any(|r| {
+                r.get_object_id("alvoId").ok() == alvo && r.get_bool("ok").unwrap_or(false)
+            }) {
+                continue;
+            }
+            let res = p.get_document("resultado").cloned().unwrap_or_default();
+            let nome = [txt(&res, "nome"), txt(p, "nick")]
+                .into_iter()
+                .find(|n| !n.is_empty())
+                .unwrap_or_default();
+            let conta = match numero(&res, "conta") {
+                0 => numero(p, "conta"),
+                n => n,
+            };
+            let d = doc! { "nome": nome, "organizacao": txt(&res, "organizacao"), "conta": conta };
+            let em = match p.get("respondidoEm") {
+                Some(Bson::DateTime(t)) => *t,
+                _ => DateTime::now(),
+            };
+            super::eventos::registrar_aplicada_em(dados, p, &conexao, &d, em).await;
+        }
+        if fechar_punicao_se_pronta(ctx, dados, pid, Some(&conexao))
+            .await
+            .is_some()
+        {
+            fechadas += 1;
+            atualizar_mensagem_gm(ctx, dados, pid).await;
+        }
+    }
+    fechadas
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
