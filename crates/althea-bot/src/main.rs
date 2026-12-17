@@ -12,6 +12,7 @@ mod config;
 mod dm;
 mod estado;
 mod formulario;
+mod ranking_diario;
 mod servidor;
 mod util;
 mod validacao;
@@ -211,6 +212,7 @@ async fn eventos(
     match evento {
         serenity::FullEvent::Ready { data_about_bot } => {
             auto_finalizador::iniciar(ctx.clone(), dados);
+            ranking_diario::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,

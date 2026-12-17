@@ -194,7 +194,7 @@ fn real(d: &Document, campo: &str) -> f64 {
 }
 
 /// `getActionsForPeriod`: ações por staff, da maior soma para a menor.
-async fn acoes(
+pub(crate) async fn acoes(
     dados: &Dados,
     guild: u64,
     inicio: i64,

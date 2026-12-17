@@ -22,7 +22,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
 | 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); Corrigir dados, Abrir Ticket e avaliação do atendimento também; falta: Aceitar da Cadeia Staff e refazer a punição na fila ao corrigir (ponte, etapa 7). Pronto quando: denúncia completa num servidor de teste |
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
-| 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | 🟡 `/rank` e `!rank` feitos; falta ranking semanal (rankJobs), `/provastaff`, `/tempban`, senha da staff, strikes |
+| 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | 🟡 `/rank`, `!rank` e ranking diário (rankJobs) feitos; falta `/provastaff`, `/tempban`, senha da staff, strikes |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
@@ -88,7 +88,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `jobs/avisoReivindicacao.js` ⏳
 - [ ] `jobs/backupBanco.js` ⏳
 - [ ] `jobs/nicknamePoller.js` ⏳
-- [ ] `jobs/rankJobs.js` ⏳
+- [x] `jobs/rankJobs.js` ✅ (`ranking_diario.rs`: ranking das 23:55 e arquivo do dia 1º)
 
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 

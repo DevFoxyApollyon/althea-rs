@@ -194,7 +194,7 @@ pub fn data_brasilia_ms(ms: i64) -> String {
 }
 
 /// (ano, mês, dia) → dias desde 1970-01-01.
-fn dias_de_civil(a: i64, m: u32, d: u32) -> i64 {
+pub(crate) fn dias_de_civil(a: i64, m: u32, d: u32) -> i64 {
     let a = if m <= 2 { a - 1 } else { a };
     let era = a.div_euclid(400);
     let yoe = a - era * 400;
@@ -205,7 +205,7 @@ fn dias_de_civil(a: i64, m: u32, d: u32) -> i64 {
 }
 
 /// Dias desde 1970-01-01 → (ano, mês, dia), algoritmo de Howard Hinnant.
-fn civil_de_dias(z: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_de_dias(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -289,5 +289,39 @@ mod testes {
         assert_eq!(inicio_do_mes_ms(t), 1_796_094_000_000);
         assert_eq!(inicio_da_semana_segunda_ms(t), 1_797_217_200_000);
         assert_eq!(data_brasilia_ms(t), "17/12/2026");
+    }
+}
+
+/// Próximo instante (ms) em que o relógio de Brasília marca `hora:minuto`, depois de
+/// `agora_ms` (como o `cron` com `timezone: 'America/Sao_Paulo'`). Com `so_dia_1`,
+/// só vale no dia 1º do mês.
+pub fn proximo_horario_ms(agora_ms: i64, hora: i64, minuto: i64, so_dia_1: bool) -> i64 {
+    const DIA: i64 = 86_400_000;
+    let local = agora_ms - 3 * 3_600_000;
+    let mut dia = local.div_euclid(DIA);
+    loop {
+        let alvo = dia * DIA + (hora * 60 + minuto) * 60_000;
+        if alvo > local && (!so_dia_1 || civil_de_dias(dia).2 == 1) {
+            return alvo + 3 * 3_600_000;
+        }
+        dia += 1;
+    }
+}
+
+#[cfg(test)]
+mod testes_horario {
+    use super::proximo_horario_ms;
+
+    #[test]
+    fn proximo_horario_em_brasilia() {
+        // 2026-12-17 10:00 BRT = 13:00 UTC.
+        let agora = 1_797_512_400_000;
+        // 23:55 BRT do mesmo dia = 02:55 UTC do dia 18.
+        assert_eq!(proximo_horario_ms(agora, 23, 55, false), 1_797_562_500_000);
+        // 2027-01-01 00:05 BRT = 03:05 UTC.
+        assert_eq!(proximo_horario_ms(agora, 0, 5, true), 1_798_772_700_000);
+        // Exatamente no horário: vai para o próximo.
+        let em = 1_797_562_500_000;
+        assert_eq!(proximo_horario_ms(em, 23, 55, false), em + 86_400_000);
     }
 }
