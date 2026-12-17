@@ -110,6 +110,7 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "url",
+ "uuid",
 ]
 
 [[package]]

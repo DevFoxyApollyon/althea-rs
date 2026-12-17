@@ -121,6 +121,31 @@ impl Resposta {
         }
     }
 
+    /// Responde com um corpo pronto (embeds, componentes), sempre só para quem clicou.
+    pub async fn corpo(&self, mut corpo: serde_json::Value) {
+        let Some((id, token)) = &self.alvo else {
+            return;
+        };
+        if self.adiada.load(Ordering::SeqCst) {
+            let _ = self
+                .http
+                .edit_original_interaction_response(token, &corpo, vec![])
+                .await;
+        } else {
+            self.adiada.store(true, Ordering::SeqCst);
+            corpo["flags"] = json!(64);
+            let _ = self
+                .http
+                .create_interaction_response(
+                    *id,
+                    token,
+                    &json!({ "type": 4, "data": corpo }),
+                    vec![],
+                )
+                .await;
+        }
+    }
+
     pub async fn modal(&self, modal: &serde_json::Value) -> Result<(), serenity::Error> {
         let Some((id, token)) = &self.alvo else {
             return Ok(());

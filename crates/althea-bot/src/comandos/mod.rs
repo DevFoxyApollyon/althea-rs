@@ -2,6 +2,7 @@
 
 pub mod denuncia;
 pub mod denuncia_envio;
+pub mod denuncia_extras;
 pub mod status;
 pub mod status_denuncia;
 

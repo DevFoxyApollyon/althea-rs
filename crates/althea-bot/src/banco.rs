@@ -88,6 +88,13 @@ impl Banco {
         self.principal.collection::<Document>(nome)
     }
 
+    /// Uma coleção do banco secundário pelo nome (sem banco secundário, `None`).
+    pub(crate) fn secundaria(&self, nome: &str) -> Option<mongodb::Collection<Document>> {
+        self.secundario
+            .as_ref()
+            .map(|b| b.collection::<Document>(nome))
+    }
+
     pub(crate) fn denuncias(&self) -> mongodb::Collection<Document> {
         self.principal.collection::<Document>("denuncias")
     }
