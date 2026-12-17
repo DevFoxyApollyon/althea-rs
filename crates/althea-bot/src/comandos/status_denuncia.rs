@@ -2271,7 +2271,18 @@ async fn recusar_pela_cadeia(
         .ok()
         .flatten();
     let Some(d) = d else {
-        r.dizer("❌ Denúncia não encontrada.").await;
+        // Provas da staff (/provastaff) na Cadeia Staff.
+        let provas = dados
+            .banco
+            .principal("denunciastaffs")
+            .find_one(doc! { "guildId": a.guild_id.to_string(), "messageId": message_id })
+            .await
+            .ok()
+            .flatten();
+        match provas {
+            Some(p) => super::provastaff::recusar_na_cadeia(ctx, dados, c, r, &p).await,
+            None => r.dizer("❌ Denúncia não encontrada.").await,
+        }
         return;
     };
     let Some(topico) = id_de(&d, "threadId") else {

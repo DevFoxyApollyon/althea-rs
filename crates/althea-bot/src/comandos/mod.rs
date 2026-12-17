@@ -4,6 +4,7 @@ pub mod denuncia;
 pub mod denuncia_envio;
 pub mod denuncia_extras;
 pub mod finalizar;
+pub mod provastaff;
 pub mod rank;
 pub mod status;
 pub mod status_denuncia;
@@ -17,5 +18,6 @@ pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
         denuncia::denuncia(),
         rank::rank(),
         rank::rank_prefixo(),
+        provastaff::provastaff(),
     ]
 }

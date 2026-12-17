@@ -12,6 +12,7 @@ mod config;
 mod dm;
 mod estado;
 mod formulario;
+mod motivos;
 mod ranking_diario;
 mod servidor;
 mod util;
@@ -267,6 +268,20 @@ async fn eventos(
                 tracing::warn!(%erro, modal = %m.data.custom_id, "formulário da denúncia falhou");
             }
             if let serenity::Interaction::Component(c) = interaction
+                && comandos::provastaff::e_botao(&c.data.custom_id)
+                && let Err(erro) = comandos::provastaff::botao(ctx, dados, c).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, botao = %c.data.custom_id, "botão das provas da staff falhou");
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && comandos::provastaff::e_modal(&m.data.custom_id)
+                && let Err(erro) = comandos::provastaff::modal(ctx, dados, m).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, modal = %m.data.custom_id, "formulário das provas da staff falhou");
+            }
+            if let serenity::Interaction::Component(c) = interaction
                 && c.data.custom_id == comandos::finalizar::BOTAO
                 && let Err(erro) = comandos::finalizar::botao(ctx, dados, c).await
             {
@@ -338,6 +353,8 @@ async fn tratar_formulario(
     dados.contar_interacao();
     if comandos::denuncia_envio::plataforma_do_formulario(&envio.custom_id).is_some() {
         comandos::denuncia_envio::tratar(ctx, dados, envio).await;
+    } else if envio.custom_id == comandos::provastaff::MODAL_REGISTRO {
+        comandos::provastaff::modal_registro(ctx, dados, envio).await;
     } else {
         tracing::debug!(formulario = %envio.custom_id, "formulário cru sem tratamento");
     }

@@ -28,6 +28,10 @@ pub struct EnvioFormulario {
     pub usuario_id: u64,
     pub usuario_nome: String,
     pub apelido: Option<String>,
+    /// `member.displayName`: apelido, nome global ou usuário.
+    pub nome_exibido: String,
+    /// Cargos de quem enviou.
+    pub cargos: Vec<u64>,
     pub custom_id: String,
     /// Campos de texto: custom_id → valor.
     pub campos: HashMap<String, String>,
@@ -120,6 +124,20 @@ impl EnvioFormulario {
                 .and_then(|m| m.get("nick"))
                 .and_then(Value::as_str)
                 .map(str::to_owned),
+            nome_exibido: membro
+                .and_then(|m| m.get("nick"))
+                .and_then(Value::as_str)
+                .or_else(|| usuario.get("global_name").and_then(Value::as_str))
+                .or_else(|| usuario.get("username").and_then(Value::as_str))
+                .unwrap_or_default()
+                .to_owned(),
+            cargos: membro
+                .and_then(|m| m.get("roles"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(id)
+                .collect(),
             custom_id: dados.get("custom_id")?.as_str()?.to_owned(),
             campos,
             anexos,

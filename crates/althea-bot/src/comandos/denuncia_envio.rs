@@ -940,7 +940,7 @@ pub fn limite_mb(nivel: u8) -> u64 {
 }
 
 /// `enviarAnexosNoTopico`: um anexo por mensagem; grande demais vai como link.
-async fn enviar_anexos(
+pub(crate) async fn enviar_anexos(
     ctx: &Context,
     guild_id: u64,
     topico: ChannelId,

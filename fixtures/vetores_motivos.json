@@ -1,0 +1,499 @@
+{
+ "casos": [
+  {
+   "tabela": "padrao",
+   "texto": "DM",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "DM"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "dm no player",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "DM"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "saav+rush",
+   "r": {
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "SAAV + RUSH",
+    "motivos": [
+     "SAAV",
+     "RUSH"
+    ]
+   },
+   "punicao": "Ban de 6 dias + 2 avisos"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "Saav e RUSH com DB",
+   "r": {
+    "cmd": "ban",
+    "tempo": 36,
+    "avisos": 2,
+    "regra": "DB + SAAV + RUSH",
+    "motivos": [
+     "DB",
+     "SAAV",
+     "RUSH"
+    ]
+   },
+   "punicao": "Ban de 36 dias + 2 avisos"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "adb",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "ADB: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "ADB"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "ADB e DB",
+   "r": {
+    "cmd": "ban",
+    "tempo": 35,
+    "avisos": 1,
+    "regra": "DB + ADB",
+    "motivos": [
+     "DB",
+     "ADB"
+    ]
+   },
+   "punicao": "Ban de 35 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "negar info",
+   "r": {
+    "cmd": "ban",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "NEGAR INFO: Banimento permanente",
+    "motivos": [
+     "NEGAR INFO"
+    ]
+   },
+   "punicao": "Ban permanente"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "ofensa staff + dm",
+   "r": {
+    "cmd": "ban",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "OFENSA STAFF + DM",
+    "motivos": [
+     "OFENSA STAFF",
+     "DM"
+    ]
+   },
+   "punicao": "Ban permanente"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "mix",
+   "r": {
+    "cmd": "cadeia",
+    "tempo": 120,
+    "avisos": 0,
+    "regra": "MIX: Cadeia de 120 minutos",
+    "motivos": [
+     "MIX"
+    ]
+   },
+   "punicao": "Cadeia de 120 min"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "mix cj",
+   "r": {
+    "cmd": "cadeia",
+    "tempo": 240,
+    "avisos": 0,
+    "regra": "MIX + CJ",
+    "motivos": [
+     "MIX",
+     "CJ"
+    ]
+   },
+   "punicao": "Cadeia de 240 min"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "mix + dm",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "DM: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "DM"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "nada a ver",
+   "r": {
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivos": []
+   },
+   "punicao": "Fora da tabela"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "ação em safezone",
+   "r": {
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "ACOES EM SAFEZONE: Banimento de 3 dias + 1 aviso",
+    "motivos": [
+     "ACOES EM SAFEZONE"
+    ]
+   },
+   "punicao": "Ban de 3 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "acoes em safezone",
+   "r": {
+    "cmd": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "regra": "ACOES EM SAFEZONE: Banimento de 3 dias + 1 aviso",
+    "motivos": [
+     "ACOES EM SAFEZONE"
+    ]
+   },
+   "punicao": "Ban de 3 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "MAL USO DO /EU",
+   "r": {
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "MAL USO /EU: Banimento de 1 dia + 1 aviso",
+    "motivos": [
+     "MAL USO /EU"
+    ]
+   },
+   "punicao": "Ban de 1 dia + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "c-bug",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "C-BUG: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "C-BUG"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "cbug",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "C-BUG: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "C-BUG"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "Assédio",
+   "r": {
+    "cmd": "ban",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "ASSEDIO: Banimento permanente",
+    "motivos": [
+     "ASSEDIO"
+    ]
+   },
+   "punicao": "Ban permanente"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "HK HK",
+   "r": {
+    "cmd": "ban",
+    "tempo": 30,
+    "avisos": 0,
+    "regra": "HK: Banimento de 30 dias",
+    "motivos": [
+     "HK"
+    ]
+   },
+   "punicao": "Ban de 30 dias"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "corte de anim e qrr solo",
+   "r": {
+    "cmd": "ban",
+    "tempo": 6,
+    "avisos": 2,
+    "regra": "QRR SOLO + CORTE DE ANIM",
+    "motivos": [
+     "QRR SOLO",
+     "CORTE DE ANIM"
+    ]
+   },
+   "punicao": "Ban de 6 dias + 2 avisos"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "",
+   "r": {
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivos": []
+   },
+   "punicao": "Fora da tabela"
+  },
+  {
+   "tabela": "padrao",
+   "texto": " kos!",
+   "r": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "regra": "KOS: Banimento de 5 dias + 1 aviso",
+    "motivos": [
+     "KOS"
+    ]
+   },
+   "punicao": "Ban de 5 dias + 1 aviso"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "money farm",
+   "r": {
+    "cmd": "ban",
+    "tempo": 30,
+    "avisos": 0,
+    "regra": "MONEY FARM: Banimento de 30 dias",
+    "motivos": [
+     "MONEY FARM"
+    ]
+   },
+   "punicao": "Ban de 30 dias"
+  },
+  {
+   "tabela": "padrao",
+   "texto": "mf",
+   "r": {
+    "cmd": "ban",
+    "tempo": 30,
+    "avisos": 0,
+    "regra": "MONEY FARM: Banimento de 30 dias",
+    "motivos": [
+     "MONEY FARM"
+    ]
+   },
+   "punicao": "Ban de 30 dias"
+  },
+  {
+   "tabela": "custom",
+   "texto": "flood",
+   "r": {
+    "cmd": "registro",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "FLOOD",
+    "motivos": [
+     "FLOOD"
+    ],
+    "texto": "Mute 120 min"
+   },
+   "punicao": "Mute 120 min"
+  },
+  {
+   "tabela": "custom",
+   "texto": "spam e afk",
+   "r": {
+    "cmd": "cadeia",
+    "tempo": 60,
+    "avisos": 2,
+    "regra": "AFK: Cadeia de 60 minutos + 2 avisos",
+    "motivos": [
+     "AFK"
+    ]
+   },
+   "punicao": "Cadeia de 60 min + 2 avisos"
+  },
+  {
+   "tabela": "custom",
+   "texto": "afk + ausente",
+   "r": {
+    "cmd": "cadeia",
+    "tempo": 60,
+    "avisos": 2,
+    "regra": "AFK: Cadeia de 60 minutos + 2 avisos",
+    "motivos": [
+     "AFK"
+    ]
+   },
+   "punicao": "Cadeia de 60 min + 2 avisos"
+  },
+  {
+   "tabela": "custom",
+   "texto": "xit afk",
+   "r": {
+    "cmd": "ban",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "XIT: Banimento permanente",
+    "motivos": [
+     "XIT"
+    ]
+   },
+   "punicao": "Ban permanente"
+  },
+  {
+   "tabela": "custom",
+   "texto": "afk",
+   "r": {
+    "cmd": "cadeia",
+    "tempo": 60,
+    "avisos": 2,
+    "regra": "AFK: Cadeia de 60 minutos + 2 avisos",
+    "motivos": [
+     "AFK"
+    ]
+   },
+   "punicao": "Cadeia de 60 min + 2 avisos"
+  },
+  {
+   "tabela": "custom",
+   "texto": "neutro2",
+   "r": {
+    "cmd": "registro",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "NEUTRO2",
+    "motivos": [
+     "NEUTRO2"
+    ],
+    "texto": ""
+   },
+   "punicao": "Neutro"
+  },
+  {
+   "tabela": "custom",
+   "texto": "nada",
+   "r": {
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1,
+    "regra": "",
+    "motivos": []
+   },
+   "punicao": "Fora da tabela"
+  },
+  {
+   "tabela": "custom",
+   "texto": "flood neutro2",
+   "r": {
+    "cmd": "registro",
+    "tempo": 0,
+    "avisos": 0,
+    "regra": "FLOOD + NEUTRO2",
+    "motivos": [
+     "FLOOD",
+     "NEUTRO2"
+    ],
+    "texto": "Mute 120 min"
+   },
+   "punicao": "Mute 120 min"
+  }
+ ],
+ "legivel": [
+  {
+   "a": {
+    "cmd": "ban",
+    "tempo": 0,
+    "avisos": 0
+   },
+   "t": "Ban permanente"
+  },
+  {
+   "a": {
+    "cmd": "ban",
+    "tempo": 1,
+    "avisos": 1
+   },
+   "t": "Ban de 1 dia + 1 aviso"
+  },
+  {
+   "a": {
+    "cmd": "ban",
+    "tempo": 5,
+    "avisos": 2
+   },
+   "t": "Ban de 5 dias + 2 avisos"
+  },
+  {
+   "a": {
+    "cmd": "cadeia",
+    "tempo": 120,
+    "avisos": 0
+   },
+   "t": "Cadeia de 120 min"
+  },
+  {
+   "a": {
+    "cmd": "registro",
+    "tempo": 0,
+    "avisos": 0
+   },
+   "t": null
+  }
+ ]
+}
