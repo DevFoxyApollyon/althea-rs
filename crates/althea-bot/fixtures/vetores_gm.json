@@ -1,0 +1,1041 @@
+[
+ {
+  "nome": "espera simples",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aceita",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [],
+  "servidor": {
+   "gm": {
+    "modoTeste": false
+   }
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 15844367,
+    "title": "🎮 Punição esperando envio ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n⏳ Aguardando um responsável enviar ao jogo.\n\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 saav [DC]\n⏳ Ainda não enviado",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🎮",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_enviar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Enviar ao jogo",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✏️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_editar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Editar",
+      "style": 2
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar",
+      "style": 4
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✅",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_semjogo:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Sem ir ao jogo",
+      "style": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "espera teste e fora da tabela",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aceita",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "",
+     "motivo": "saaav",
+     "sugestao": "SAAV",
+     "removido": false
+    },
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b2",
+     "contaId": "",
+     "nick": "Beltrano_X",
+     "cmd": "cadeia",
+     "tempo": 120,
+     "avisos": 0,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "O motivo cita 678",
+   "mensagens": {
+    "topicoPrivado": true,
+    "topicoId": "999"
+   },
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {
+   "1039": "Fulano_Tal"
+  },
+  "embeds": [
+   {
+    "color": 15844367,
+    "title": "🎮 Punição esperando envio ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n⏳ Aguardando um responsável enviar ao jogo.\n⚠️ O motivo cita 678\n🧪 Modo teste ligado: a gamemode só simula, nada é aplicado.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Fulano_Tal · conta 1039",
+      "value": "⚖️ ban 3\n📝 saaav\n⚠️ motivo fora da tabela (parecido com SAAV). Edite o alvo antes de enviar.\n💡 Você quis dizer **SAAV**? Use o botão **Usar SAAV e enviar** (ou o Editar, que já abre com ele).",
+      "inline": true
+     },
+     {
+      "name": "2. Beltrano_X",
+      "value": "⚖️ Cadeia 120 min\n📝 saav [DC]\n⏳ Ainda não enviado",
+      "inline": true
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🎮",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_enviar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Enviar ao jogo",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✏️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_editar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Editar",
+      "style": 2
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar",
+      "style": 4
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✅",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_semjogo:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Sem ir ao jogo",
+      "style": 2
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🔒",
+       "animated": false
+      },
+      "custom_id": "entrar_topico:999",
+      "label": "Entrar no tópico",
+      "style": 2
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "💡",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_sugestao:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Usar SAAV e enviar",
+      "style": 1
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "📝",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cadmotivo:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cadastrar motivo",
+      "style": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "permanente e limites",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aceita",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 0,
+     "avisos": 2,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    },
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b2",
+     "contaId": "7",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 200,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    },
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b3",
+     "contaId": "8",
+     "nick": "",
+     "cmd": "cadeia",
+     "tempo": 500,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [],
+  "servidor": {
+   "gm": {
+    "permitirPermanente": false,
+    "maxBanDias": 90,
+    "maxAvisos": 3,
+    "modoTeste": false
+   }
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 15844367,
+    "title": "🎮 Punição esperando envio ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n⏳ Aguardando um responsável enviar ao jogo.\n\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ ban 0\n📝 saav\n⚠️ ban permanente não é liberado pelo bot neste servidor.",
+      "inline": true
+     },
+     {
+      "name": "2. Jogador · conta 7",
+      "value": "⚖️ ban 200\n📝 saav\n⚠️ ban de 200 dias passa do máximo (90).",
+      "inline": true
+     },
+     {
+      "name": "3. Jogador · conta 8",
+      "value": "⚖️ cadeia 500\n📝 saav\n⚠️ cadeia precisa ser de 1 a 300 minutos.",
+      "inline": true
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🎮",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_enviar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Enviar ao jogo",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✏️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_editar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Editar",
+      "style": 2
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar",
+      "style": 4
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✅",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_semjogo:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Sem ir ao jogo",
+      "style": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "executando incerto",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "executando",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "gamemode",
+   "aplicadaPor": {}
+  },
+  "pedidos": [
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b1",
+    "rodada": 1,
+    "status": "incerto",
+    "codigo": "TIMEOUT_GAMEMODE",
+    "tipo": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "motivo": "saav [DC]",
+    "nick": "",
+    "conta": 1039,
+    "aprovadoPor": "joao",
+    "teste": false,
+    "confirmadoPor": [
+     {
+      "nome": "maria"
+     }
+    ]
+   }
+  ],
+  "servidor": {
+   "gm": {
+    "modoTeste": false
+   }
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 3447003,
+    "title": "📤 Punição enviada ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n📤 Enviado por **maria**, aguardando a gamemode.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 saav [DC]\n⚠️ incerto (conferir no jogo) (TIMEOUT_GAMEMODE)",
+      "inline": false
+     },
+     {
+      "name": "ℹ️ Por que não foi aplicada",
+      "value": "**TIMEOUT_GAMEMODE**: a gamemode não respondeu a tempo. Pode ou não ter aplicado: confira no jogo."
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0 · enviada por maria"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✅",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_aplicada:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Foi aplicada",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🔁",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_reaplicar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Tentar novamente",
+      "style": 1
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar envio",
+      "style": 4
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "falhou recusada",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aceita",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    },
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b2",
+     "contaId": "55",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b1",
+    "rodada": 1,
+    "status": "recusada",
+    "codigo": "CONTA_INEXISTENTE",
+    "tipo": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "motivo": "saav [DC]",
+    "conta": 1039,
+    "teste": false
+   },
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b2",
+    "rodada": 2,
+    "status": "erro",
+    "codigo": "ERRO_GAMEMODE",
+    "tipo": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "motivo": "saav [DC]",
+    "conta": 55,
+    "teste": false
+   }
+  ],
+  "servidor": {
+   "gm": {
+    "modoTeste": false
+   }
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 15105570,
+    "title": "🔁 Punição não aplicada",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n🔁 Nenhum alvo foi aplicado na última tentativa. Confira e envie de novo, se for o caso.\n\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 saav [DC]\nÚltima tentativa: ❌ recusada (CONTA_INEXISTENTE)",
+      "inline": true
+     },
+     {
+      "name": "2. Jogador · conta 55",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 saav [DC]\nÚltima tentativa: ⛔ erro (ERRO_GAMEMODE)",
+      "inline": true
+     },
+     {
+      "name": "ℹ️ Por que não foi aplicada",
+      "value": "**CONTA_INEXISTENTE**: a conta não existe no jogo. Confira o ID.\n**ERRO_GAMEMODE**: erro dentro da gamemode ao aplicar. Veja o log dela."
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "🎮",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_enviar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Enviar ao jogo",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✏️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_editar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Editar",
+      "style": 2
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar",
+      "style": 4
+     },
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✅",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_semjogo:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Sem ir ao jogo",
+      "style": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "ja banido permanente",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aceita",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 0,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b1",
+    "rodada": 1,
+    "status": "recusada",
+    "codigo": "JA_BANIDO",
+    "tipo": "ban",
+    "tempo": 0,
+    "avisos": 0,
+    "motivo": "x [DC]",
+    "conta": 1039,
+    "teste": true
+   }
+  ],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 12597547,
+    "title": "🔨 Conta já banida",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n🔨 A conta já está sendo banida no jogo.\n\n🧪 Modo teste ligado: a gamemode só simula, nada é aplicado.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ Ban permanente\n📝 saav [DC]\n🔨 Já está sendo banida",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": []
+ },
+ {
+  "nome": "aplicada com org e troca",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "executando",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "gamemode",
+   "aplicadaPor": {}
+  },
+  "pedidos": [
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b1",
+    "rodada": 1,
+    "status": "aplicada",
+    "codigo": "OK",
+    "tipo": "ban",
+    "tempo": 5,
+    "avisos": 1,
+    "motivo": "saav [DC]",
+    "conta": 1039,
+    "troca": true,
+    "motivoAnterior": "dm [DC]",
+    "resultado": {
+     "nome": "Fulano_Tal",
+     "organizacao": "Tropa da Holanda ( Membro - 4)",
+     "conta": 1039
+    },
+    "aprovadoPor": "ana",
+    "teste": false
+   }
+  ],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 3447003,
+    "title": "📤 Punição enviada ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n📤 Enviado por **ana**, aguardando a gamemode.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Fulano_Tal · conta 1039",
+      "value": "⚖️ Ban 5 dias + 1 aviso\n📝 saav [DC]\n🏢 Tropa da Holanda · 🎖️ Membro (4)\n🔁 Conta já tinha ban do bot: desbanida e banida de novo com o total e o motivo novo.\n↪️ Motivo antes: dm [DC] → agora: saav [DC]\n✅ aplicada",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0 · enviada por ana"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar envio",
+      "style": 4
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "nome": "sem jogo",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "aplicada",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {
+    "nomePc": "manual:Carlos"
+   }
+  },
+  "pedidos": [],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 3066993,
+    "title": "✅ Aceita sem ir ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n✅ Aceita por **Carlos** sem enviar ao jogo.\n🧪 Modo teste ligado: a gamemode só simula, nada é aplicado.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 1039",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 saav [DC]",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": []
+ },
+ {
+  "nome": "cancelada",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "cancelada",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "saav",
+     "sugestao": "",
+     "removido": true
+    },
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b2",
+     "contaId": "12",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "",
+     "motivo": "xyz",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "",
+   "aplicadaPor": {}
+  },
+  "pedidos": [],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 8359053,
+    "title": "🚫 Punição cancelada",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n❌ Cancelada: não vai para o jogo.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Jogador · conta 12",
+      "value": "⚖️ ban 3\n📝 xyz",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": []
+ },
+ {
+  "nome": "sem org",
+  "punicao": {
+   "_id": "65f0a0a0a0a0a0a0a0a0a0a0",
+   "status": "executando",
+   "alvos": [
+    {
+     "_id": "65f0a0a0a0a0a0a0a0a0a0b1",
+     "contaId": "1039",
+     "nick": "",
+     "cmd": "ban",
+     "tempo": 3,
+     "avisos": 1,
+     "regra": "SAAV: Banimento",
+     "motivo": "Ação ilegal / teste",
+     "sugestao": "",
+     "removido": false
+    }
+   ],
+   "msgDiscord": {
+    "acusado": "Fulano 1039",
+    "link": "https://discord.com/channels/1/2/3"
+   },
+   "aceitoPor": {
+    "nome": "joao"
+   },
+   "alertaAceite": "",
+   "mensagens": {},
+   "executor": "gamemode",
+   "aplicadaPor": {}
+  },
+  "pedidos": [
+   {
+    "alvoId": "65f0a0a0a0a0a0a0a0a0a0b1",
+    "rodada": 1,
+    "status": "aprovado",
+    "codigo": "",
+    "tipo": "ban",
+    "tempo": 3,
+    "avisos": 1,
+    "motivo": "Acao ilegal / teste [DC]",
+    "conta": 1039,
+    "resultado": {
+     "nome": "Z_Z",
+     "organizacao": "Civil"
+    },
+    "teste": false
+   }
+  ],
+  "servidor": {
+   "gm": {}
+  },
+  "nicks": {},
+  "embeds": [
+   {
+    "color": 3447003,
+    "title": "📤 Punição enviada ao jogo",
+    "description": "👤 **Acusado:** Fulano 1039  ·  ✅ **Aceita por:** joao\n\n📤 Enviado por **responsável**, aguardando a gamemode.\n🔗 [Abrir denúncia](https://discord.com/channels/1/2/3)",
+    "fields": [
+     {
+      "name": "1. Z_Z · conta 1039",
+      "value": "⚖️ Ban 3 dias + 1 aviso\n📝 Acao ilegal / teste [DC]\n🏢 Sem organização\n⏳ na fila da gamemode",
+      "inline": false
+     }
+    ],
+    "footer": {
+     "text": "Punição 65f0a0a0a0a0a0a0a0a0a0a0"
+    }
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "emoji": {
+       "name": "✖️",
+       "animated": false
+      },
+      "custom_id": "ponte_gm_cancelar:65f0a0a0a0a0a0a0a0a0a0a0",
+      "label": "Cancelar envio",
+      "style": 4
+     }
+    ]
+   }
+  ]
+ }
+]
