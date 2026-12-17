@@ -1,0 +1,26 @@
+[package]
+name = "althea-bot"
+description = "ALTHEA 2.0: app único em Rust (bot no Discord, site, jobs e API da gamemode)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "althea"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+althea-api = { version = "0.1.0", path = "../althea-api" }
+althea-mongo = { version = "0.1.0", path = "../althea-mongo" }
+dotenvy = "0.15.7"
+mongodb = "3.6.0"
+poise = "0.7.1"
+sysinfo = "0.36.1"
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

@@ -1,8 +1,11 @@
-# althea-bot (planejado)
+# althea-bot
 
-Binário do bot no Discord em Rust (Serenity + poise): comandos, botões, menus, modais e eventos.
-Substitui `commands/`, `Handlers/` e o início do bot em `index.js` do Node.
+App único do ALTHEA 2.0 (binário `althea`): bot no Discord (serenity + poise), site e API da
+gamemode no mesmo processo, como o `index.js` do bot em Node.
 
-O que vem do Node: seção **Bot no Discord** do `MAPA.md`.
-Regra nenhuma mora aqui: o bot chama `althea-dominio` e `althea-ponte`.
-Ainda sem código; entra no workspace quando a migração do bot começar.
+Já portado: `/status` (com os botões e o alerta no Log Admin), as telas do site (`web/public`)
+e a API da gamemode. O resto, comando por comando, está em `../../MIGRACAO.md`.
+
+Variáveis além das da `althea-api`: `DISCORD_TOKEN`, `MONGODB_URI`, `GUILD_ID` e
+`ALTHEA_REGISTRAR_COMANDOS=1` (só com um bot de teste: com o token de produção, registrar
+apaga os comandos do bot em Node). `ALTHEA_SITE_DIR` troca a pasta do site (padrão `web/public`).

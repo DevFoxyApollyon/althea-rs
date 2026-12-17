@@ -3,6 +3,7 @@
 Backend novo do ALTHEA, construído por partes ao lado do bot em Node (pasta irmã `../althea`).
 Cada parte só sai do Node quando a versão em Rust faz igual, com teste de contrato.
 
+- **Migração completa, arquivo por arquivo:** [`MIGRACAO.md`](MIGRACAO.md)
 - **Mapa de tudo** (bot e comandos, site, ponte, jobs, banco): [`MAPA.md`](MAPA.md)
 - Planejamento: [`docs/ALTHEA_2.0_AUDITORIA.md`](docs/ALTHEA_2.0_AUDITORIA.md) e [`docs/ALTHEA_2.0_FASE2_PLANO.md`](docs/ALTHEA_2.0_FASE2_PLANO.md)
 
@@ -15,12 +16,14 @@ pela coleção `ponteeventosgm`. O resto (bot, site, jobs) ainda é o Node.
 
 | Crate | O que é | Situação |
 |---|---|---|
-| `crates/althea-api` | API HTTP (Axum): `/saude`, `/ponte/gm/v1` | ✅ |
+| `crates/althea-bot` | app único (`althea`): bot no Discord, site e API; já tem `/status` | 🟡 |
+| `crates/althea-api` | API HTTP (Axum): `/saude`, `/ponte/gm/v1`, telas do site | ✅ |
 | `crates/althea-gm-protocolo` | protocolo gm/v1: canônico, HMAC, selos | ✅ |
 | `crates/althea-cifra` | AES-256-GCM compatível com o Node | ✅ |
 | `crates/althea-ponte` | regras puras da ponte (resultado, busca, memória) | 🟡 |
 | `crates/althea-mongo` | repositórios MongoDB da ponte | 🟡 |
-| `crates/althea-bot`, `althea-worker`, `althea-dominio`, `althea-db`, `althea-integracoes`, `althea-migrador`, `web/` | planejados (só README) | ⏳ |
+| `web/public` | telas do site de hoje, servidas pelo Rust | 🟡 |
+| `crates/althea-worker`, `althea-dominio`, `althea-db`, `althea-integracoes`, `althea-migrador` | planejados (só README) | ⏳ |
 
 ## Rodar
 

@@ -1,0 +1,299 @@
+# Migração completa para Rust
+
+Objetivo: **tudo** do bot em Node (`../althea`) em Rust, num app só (`althea-bot`: bot, site,
+jobs e API da gamemode), no mesmo MongoDB. A pasta `../althea` não é apagada: o bot antigo
+continua no ar até o Rust fazer 100%, conferido parte por parte.
+
+## Regras da troca
+
+1. Cada arquivo do Node só é marcado ✅ quando a versão em Rust faz o mesmo, com teste.
+2. O bot em Rust roda com um **token de bot de teste** num servidor de teste até a troca.
+   Com o token de produção ao mesmo tempo que o Node, os dois responderiam a cada botão.
+3. Comandos de barra só são registrados com `ALTHEA_REGISTRAR_COMANDOS=1`: registrar com o
+   token de produção apaga os comandos do bot antigo.
+4. A troca na Square Cloud é o último passo: desliga o app antigo, sobe o zip do Rust no lugar,
+   e o antigo fica guardado para voltar se precisar.
+
+## Ordem
+
+| Etapa | O que | Pronto quando |
+|---|---|---|
+| 1 | API da gamemode | ✅ contrato igual ao Node |
+| 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
+| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | denúncia completa num servidor de teste |
+| 4 | Auto-finalizador e exportação HTML/ZIP | denúncia exporta e fecha |
+| 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
+| 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
+| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node |
+| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
+| 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
+| 10 | Troca na Square Cloud | uma semana sem diferença |
+
+## Como testar o app único
+
+Com um **bot de teste** (outro aplicativo no Discord Developer Portal, num servidor de teste):
+
+```powershell
+$env:DISCORD_TOKEN = '<token do bot de teste>'; $env:GUILD_ID = '<id do servidor de teste>'; $env:ALTHEA_REGISTRAR_COMANDOS = '1'; cargo run -p althea-bot
+```
+
+O site abre em `http://localhost:8080` (as telas aparecem; as rotas `/api` ainda são do Node).
+Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemode): o
+`squarecloud.app` só passa para o `althea` na etapa 10.
+
+## Todos os arquivos do Node
+
+⏳ falta · 🟡 em parte · ✅ pronto em Rust
+
+### Início do bot
+
+- [ ] `index.js` 🟡 `althea-bot/src/main.rs`: Discord, banco, site e API no mesmo app; faltam os jobs e os outros eventos
+
+### Comandos e botões (Discord)
+
+- [ ] `Handlers/LogManager.js` ⏳
+- [ ] `Handlers/corrigirHandler.js` ⏳
+- [ ] `Handlers/exportDenuncia.js` ⏳
+- [ ] `Handlers/handlerStatusButton.js` ⏳
+- [ ] `Handlers/interactionEvents.js` ⏳
+- [ ] `Handlers/interactionHandler.js` ⏳
+- [ ] `Handlers/leiaAvisoHandler.js` ⏳
+- [ ] `Handlers/memberEvents.js` ⏳
+- [ ] `Handlers/messageDeleteHandler.js` ⏳
+- [ ] `Handlers/messageEvents.js` ⏳
+- [ ] `Handlers/ponteGamemode.js` ⏳
+- [ ] `Handlers/statusDenuncia/acoesStatus.js` ⏳
+- [ ] `Handlers/statusDenuncia/adicionarJogador.js` ⏳
+- [ ] `Handlers/statusDenuncia/botoesStatus.js` ⏳
+- [ ] `Handlers/statusDenuncia/mensagensStatus.js` ⏳
+- [ ] `Handlers/statusDenuncia/modalPunicao.js` ⏳
+- [ ] `Handlers/statusDenuncia/reivindicar.js` ⏳
+- [ ] `Handlers/ticketExterno.js` ⏳
+- [ ] `commands/denuncia.js` ⏳
+- [ ] `commands/desbanir.js` ⏳
+- [ ] `commands/link.js` ⏳
+- [ ] `commands/painel.js` ⏳
+- [ ] `commands/ponte.js` ⏳
+- [ ] `commands/ponteGamemode.js` ⏳
+- [ ] `commands/provaStaff.js` ⏳
+- [ ] `commands/rank.js` ⏳
+- [ ] `commands/slash.js` ⏳
+- [x] `commands/status.js` ✅ `althea-bot/src/comandos/status.rs` (sem cache e sem heap, que não existem em Rust)
+
+### Jobs (crons)
+
+- [ ] `jobs/Limparcontasduplicadas.js` ⏳
+- [ ] `jobs/alertaGamemode.js` ⏳
+- [ ] `jobs/autoFinalizador.js` ⏳
+- [ ] `jobs/avisoReivindicacao.js` ⏳
+- [ ] `jobs/backupBanco.js` ⏳
+- [ ] `jobs/nicknamePoller.js` ⏳
+- [ ] `jobs/rankJobs.js` ⏳
+
+### Serviços (ponte com o jogo, ranking, bloqueio)
+
+- [ ] `services/bloqueioBot.js` ⏳
+- [ ] `services/ponteSamp/aceite.js` ⏳
+- [ ] `services/ponteSamp/acessoAdmin.js` ⏳
+- [ ] `services/ponteSamp/alertasGm.js` ⏳
+- [ ] `services/ponteSamp/aoVivo.js` ⏳
+- [ ] `services/ponteSamp/avisoOrganizacao.js` ⏳
+- [ ] `services/ponteSamp/chaveMestra.js` ⏳
+- [x] `services/ponteSamp/cifra.js` ✅ althea-cifra
+- [ ] `services/ponteSamp/conexoesGm.js` ⏳
+- [ ] `services/ponteSamp/constantes.js` ⏳
+- [ ] `services/ponteSamp/desbanirGm.js` ⏳
+- [ ] `services/ponteSamp/discordGm.js` ⏳
+- [ ] `services/ponteSamp/eventosGm.js` ⏳
+- [ ] `services/ponteSamp/gestao.js` ⏳
+- [ ] `services/ponteSamp/incertosGm.js` ⏳
+- [ ] `services/ponteSamp/limpezaPc.js` ⏳
+- [ ] `services/ponteSamp/motivos.js` ⏳
+- [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos
+- [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
+- [ ] `services/ponteSamp/seguranca.js` ⏳
+- [ ] `services/ponteSamp/trocaDeBan.js` ⏳
+- [ ] `services/ponteSamp/validacao.js` ⏳
+- [ ] `services/rankService.js` ⏳
+
+### Site: servidor e rotas
+
+- [ ] `site/acesso.js` ⏳
+- [ ] `site/categorias.js` ⏳
+- [ ] `site/configSite.js` ⏳
+- [ ] `site/interacaoSite.js` ⏳
+- [ ] `site/ponte/admin.js` ⏳
+- [x] `site/ponte/apiGamemode.js` ✅ API da gamemode (althea-api)
+- [ ] `site/ponte/repasseGm.js` ⏳
+- [ ] `site/previa.js` ⏳
+- [ ] `site/previaAdmin.js` ⏳
+- [ ] `site/protecao.js` ⏳
+- [ ] `site/push.js` ⏳
+- [ ] `site/rotas.js` ⏳
+- [ ] `site/rotas/avisos.js` ⏳
+- [ ] `site/rotas/chat.js` ⏳
+- [ ] `site/rotas/chatSala.js` ⏳
+- [ ] `site/rotas/comum.js` ⏳
+- [ ] `site/rotas/denuncias.js` ⏳
+- [ ] `site/rotas/gestao.js` ⏳
+- [ ] `site/rotas/identificacao.js` ⏳
+- [ ] `site/rotas/jogadores.js` ⏳
+- [ ] `site/rotas/motivosPonte.js` ⏳
+- [ ] `site/rotas/painelBot.js` ⏳
+- [ ] `site/rotas/rascunho.js` ⏳
+- [ ] `site/rotas/staff.js` ⏳
+- [ ] `site/rotas/sugestoes.js` ⏳
+- [ ] `site/rotas/teste.js` ⏳
+- [ ] `site/servidor.js` ⏳
+- [ ] `site/sessao.js` ⏳
+- [ ] `site/sessoes.js` ⏳
+
+### Site: telas (copiadas como estão)
+
+- [ ] `site/ponte/painel/admin.css` ⏳
+- [ ] `site/ponte/painel/admin.js` ⏳
+- [ ] `site/ponte/painel/index.html` ⏳
+- [ ] `site/public/app.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/cookies.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/estilo.css` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/icone-192.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/icone-512.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/index.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/abertas.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/acoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/aoVivo.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/avisos.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/bot.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/caso.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/chat.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/chatSala.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/config.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/confirmacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/dados.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/desenho.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/entrada.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/estado.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/gestao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/home.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/jogador.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/marca.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/motivos.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/navegacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/nova.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/novidades.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/numeros.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/orientacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/painel.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/perfilDiscord.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/push.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/ranking.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/responsavel.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/rotas.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/sessoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/sugestoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/tema-estatico.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/tema.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/teste.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/js/util.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/logo.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/manifest.webmanifest` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/privacidade.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/sw.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [ ] `site/public/termos.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+
+### Banco (models)
+
+- [ ] `models/AcessoCaso.js` ⏳
+- [ ] `models/AvisoSite.js` ⏳
+- [ ] `models/BatimentoBot.js` ⏳
+- [ ] `models/BloqueioBot.js` ⏳
+- [ ] `models/ChatBanimento.js` ⏳
+- [ ] `models/ChatFixada.js` ⏳
+- [ ] `models/ChatMensagem.js` ⏳
+- [ ] `models/ChatModeracao.js` ⏳
+- [ ] `models/ChatSala.js` ⏳
+- [ ] `models/ChatSinalizacao.js` ⏳
+- [ ] `models/ChavePush.js` ⏳
+- [ ] `models/Config.js` ⏳
+- [ ] `models/ConfigSite.js` ⏳
+- [ ] `models/Denuncia.js` ⏳
+- [ ] `models/DenunciaMensagem.js` ⏳
+- [ ] `models/DenunciaStaff.js` ⏳
+- [ ] `models/GlobalConfig.js` ⏳
+- [ ] `models/InscricaoPush.js` ⏳
+- [ ] `models/LoginSite.js` ⏳
+- [ ] `models/MetaStaff.js` ⏳
+- [ ] `models/ModerationAction.js` ⏳
+- [ ] `models/NotaInterna.js` ⏳
+- [ ] `models/PainelHistorico.js` ⏳
+- [ ] `models/PonteAcessoAdmin.js` ⏳
+- [ ] `models/PonteCodigo.js` ⏳
+- [ ] `models/PonteConexaoGm.js` ⏳
+- [ ] `models/PonteEventoGm.js` ⏳
+- [ ] `models/PonteMotivos.js` ⏳
+- [ ] `models/PontePedidoGm.js` ⏳
+- [ ] `models/PontePunicao.js` ⏳
+- [ ] `models/PonteServidor.js` ⏳
+- [ ] `models/PonteUso.js` ⏳
+- [ ] `models/RascunhoDenuncia.js` ⏳
+- [ ] `models/SenhaStaff.js` ⏳
+- [ ] `models/StaffProfile.js` ⏳
+- [ ] `models/Strike.js` ⏳
+- [ ] `models/Sugestao.js` ⏳
+- [ ] `models/TesteResposta.js` ⏳
+- [ ] `models/TesteStaff.js` ⏳
+- [ ] `models/Usuario.js` ⏳
+
+### Utilitários
+
+- [ ] `utils/advancedMonitoring.js` ⏳
+- [ ] `utils/agendador.js` ⏳
+- [ ] `utils/alertaMotivoCritico.js` ⏳
+- [ ] `utils/arquivosTemp.js` ⏳
+- [ ] `utils/atualizarStatus.js` ⏳
+- [ ] `utils/avisoPendentesAnteriores.js` ⏳
+- [ ] `utils/avisoResposta.js` ⏳
+- [ ] `utils/batimento.js` ⏳
+- [ ] `utils/commands.js` ⏳
+- [ ] `utils/configCache.js` ⏳
+- [ ] `utils/dateUtils.js` ⏳
+- [ ] `utils/denunciaMensagens.js` ⏳
+- [ ] `utils/denunciasTravadas.js` ⏳
+- [ ] `utils/dmSegura.js` ⏳
+- [ ] `utils/env.js` ⏳
+- [ ] `utils/espelhos.js` ⏳
+- [ ] `utils/esperas.js` ⏳
+- [ ] `utils/eventosDenuncia.js` ⏳
+- [ ] `utils/exportUtils.js` ⏳
+- [ ] `utils/feedback.js` ⏳
+- [ ] `utils/garantirDependencias.js` ⏳
+- [ ] `utils/historicoPainel.js` ⏳
+- [ ] `utils/htmlFinalizador.js` ⏳
+- [ ] `utils/logger.js` ⏳
+- [ ] `utils/memoria.js` ⏳
+- [ ] `utils/nickUtils.js` ⏳
+- [ ] `utils/palavrasProibidas.js` ⏳
+- [ ] `utils/permissoesDoBot.js` ⏳
+- [ ] `utils/persistencia.js` ⏳
+- [ ] `utils/primaryDb.js` ⏳
+- [ ] `utils/protecaoDoBot.js` ⏳
+- [ ] `utils/registroDeErros.js` ⏳
+- [ ] `utils/restricaoTopicos.js` ⏳
+- [ ] `utils/retencaoDados.js` ⏳
+- [ ] `utils/saudeBanco.js` ⏳
+- [ ] `utils/secondaryDb.js` ⏳
+- [ ] `utils/senhaStaff.js` ⏳
+- [ ] `utils/smartCache.js` ⏳
+- [ ] `utils/strikeWords.js` ⏳
+- [ ] `utils/testesObrigatorios.js` ⏳
+- [ ] `utils/userSyncAndNotify.js` ⏳
+- [ ] `utils/usuariosIsentos.js` ⏳
+- [ ] `utils/validacaoDenuncia.js` ⏳
+- [ ] `utils/youtubeUtils.js` ⏳
+- [ ] `utils/zip.js` ⏳
+
+### Scripts
+
+- [ ] `scripts/pacote-squarecloud.js` ⏳
+- [ ] `scripts/restaurar-backup.js` ⏳
+- [ ] `scripts/ver-bancos.js` ⏳

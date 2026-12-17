@@ -1,0 +1,254 @@
+//! ALTHEA 2.0: app único em Rust. Bot no Discord, site e API da gamemode no mesmo processo,
+//! como o `index.js` do bot em Node. Ainda em migração: o que já foi portado está em
+//! MIGRACAO.md, na raiz do projeto.
+
+mod banco;
+mod comandos;
+mod config;
+mod estado;
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use althea_api::{VERSAO, app_com_site, logs};
+use poise::serenity_prelude as serenity;
+
+use crate::banco::Banco;
+use crate::config::ConfigBot;
+use crate::estado::{Dados, Erro};
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    // O mesmo .env do bot em Node; variável já definida no ambiente vale mais.
+    let _ = dotenvy::dotenv();
+    let api = match althea_api::config::Config::do_ambiente() {
+        Ok(c) => c,
+        Err(erro) => {
+            eprintln!("althea: configuração inválida: {erro}");
+            return ExitCode::FAILURE;
+        }
+    };
+    logs::iniciar(api.formato_log);
+    let bot = match ConfigBot::do_ambiente() {
+        Ok(c) => c,
+        Err(erro) => {
+            tracing::error!(%erro, "configuração do bot inválida");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let banco = match Banco::conectar(&bot.uri_principal).await {
+        Ok(b) => b,
+        Err(erro) => {
+            tracing::error!(%erro, "banco principal fora do ar");
+            return ExitCode::FAILURE;
+        }
+    };
+    tracing::info!("banco principal conectado");
+
+    let gm = match althea_api::montar_gm(&api.ponte).await {
+        Ok(g) => g,
+        Err(erro) => {
+            tracing::error!(%erro, "banco secundário fora do ar: API da gamemode desligada");
+            None
+        }
+    };
+    let site = pasta_do_site();
+    match &site {
+        Some(p) => tracing::info!(pasta = %p.display(), "site servido pelo Rust"),
+        None => tracing::warn!("pasta do site não encontrada (web/public): só a API responde"),
+    }
+    let ouvinte = match tokio::net::TcpListener::bind(api.endereco).await {
+        Ok(o) => o,
+        Err(erro) => {
+            tracing::error!(%erro, endereco = %api.endereco, "não foi possível abrir a porta");
+            return ExitCode::FAILURE;
+        }
+    };
+    tracing::info!(endereco = %api.endereco, "site e API no ar");
+    let servidor = axum::serve(ouvinte, app_com_site(gm, site.as_deref()));
+
+    let dados: &'static Dados = Box::leak(Box::new(Dados::new(banco)));
+    let registrar = bot.registrar_comandos;
+    let guild = bot.guild_id;
+    let framework = poise::Framework::builder()
+        .options(poise::FrameworkOptions {
+            commands: comandos::todos(),
+            pre_command: |ctx| {
+                Box::pin(async move {
+                    ctx.data().contar_comando();
+                })
+            },
+            on_error: |erro| Box::pin(ao_errar(erro)),
+            event_handler: |framework, evento| Box::pin(eventos(framework, evento)),
+            ..Default::default()
+        })
+        .setup(move |ctx, _pronto, framework| {
+            Box::pin(async move {
+                registrar_comandos(ctx, &framework.options().commands, registrar, guild).await?;
+                Ok(dados)
+            })
+        })
+        .build();
+
+    // As mesmas permissões de evento do bot em Node.
+    let intents = serenity::GatewayIntents::GUILDS
+        | serenity::GatewayIntents::GUILD_MESSAGES
+        | serenity::GatewayIntents::MESSAGE_CONTENT
+        | serenity::GatewayIntents::GUILD_MESSAGE_REACTIONS
+        | serenity::GatewayIntents::GUILD_MEMBERS
+        | serenity::GatewayIntents::GUILD_MODERATION;
+    let mut cliente = match serenity::ClientBuilder::new(&bot.token, intents)
+        .framework(framework)
+        .await
+    {
+        Ok(c) => c,
+        Err(erro) => {
+            tracing::error!(%erro, "não foi possível criar o cliente do Discord");
+            return ExitCode::FAILURE;
+        }
+    };
+    let fragmentos = cliente.shard_manager.clone();
+
+    // Como no Node: se o login no Discord falha, o site e a API continuam no ar.
+    let bot_rodando = async move {
+        if let Err(erro) = cliente.start().await {
+            tracing::error!(%erro, "o bot saiu do Discord (login falhou ou caiu); o site continua no ar");
+        }
+        std::future::pending::<()>().await;
+    };
+    tokio::select! {
+        () = bot_rodando => {}
+        r = servidor.into_future() => {
+            if let Err(erro) = r {
+                tracing::error!(%erro, "o servidor do site parou");
+                return ExitCode::FAILURE;
+            }
+        }
+        () = sinal_de_parada() => {
+            tracing::info!("parando o bot");
+            fragmentos.shutdown_all().await;
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// `ALTHEA_SITE_DIR`, ou `web/public` ao lado de onde o app roda.
+fn pasta_do_site() -> Option<PathBuf> {
+    let pasta = std::env::var("ALTHEA_SITE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("web/public"));
+    pasta.join("index.html").is_file().then_some(pasta)
+}
+
+async fn registrar_comandos(
+    ctx: &serenity::Context,
+    comandos: &[poise::Command<&'static Dados, Erro>],
+    registrar: bool,
+    guild: Option<u64>,
+) -> Result<(), Erro> {
+    if !registrar {
+        tracing::warn!(
+            "comandos de barra NÃO registrados (ALTHEA_REGISTRAR_COMANDOS não é 1): com o token de produção, registrar apagaria os comandos do bot em Node"
+        );
+        return Ok(());
+    }
+    match guild {
+        Some(id) => {
+            poise::builtins::register_in_guild(ctx, comandos, serenity::GuildId::new(id)).await?;
+            tracing::info!(
+                guild = id,
+                quantos = comandos.len(),
+                "comandos registrados no servidor"
+            );
+        }
+        None => {
+            poise::builtins::register_globally(ctx, comandos).await?;
+            tracing::info!(
+                quantos = comandos.len(),
+                "comandos registrados em todos os servidores"
+            );
+        }
+    }
+    Ok(())
+}
+
+async fn ao_errar(erro: poise::FrameworkError<'_, &'static Dados, Erro>) {
+    if let Some(ctx) = erro.ctx() {
+        ctx.data().metricas().erro(Instant::now());
+    }
+    if let Err(e) = poise::builtins::on_error(erro).await {
+        tracing::error!(erro = %e, "falha ao tratar um erro de comando");
+    }
+}
+
+async fn eventos(
+    framework: poise::FrameworkContext<'_, &'static Dados, Erro>,
+    evento: &serenity::FullEvent,
+) -> Result<(), Erro> {
+    let ctx = framework.serenity_context;
+    let dados: &'static Dados = framework.user_data;
+    match evento {
+        serenity::FullEvent::Ready { data_about_bot } => {
+            let guilds = &data_about_bot.guilds;
+            tracing::info!(
+                bot = %data_about_bot.user.name,
+                versao = VERSAO,
+                servidores = guilds.len(),
+                comandos = %framework
+                    .options
+                    .commands
+                    .iter()
+                    .map(|c| format!("/{}", c.name))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                "BOT ONLINE"
+            );
+        }
+        serenity::FullEvent::InteractionCreate { interaction } => {
+            dados.contar_interacao();
+            if let serenity::Interaction::Component(c) = interaction
+                && comandos::status::BOTOES.contains(&c.data.custom_id.as_str())
+            {
+                let ws = framework
+                    .shard_manager
+                    .runners
+                    .lock()
+                    .await
+                    .get(&ctx.shard_id)
+                    .and_then(|r| r.latency);
+                if let Err(erro) = comandos::status::botao(ctx, dados, c, ws).await {
+                    dados.metricas().erro(Instant::now());
+                    tracing::warn!(%erro, botao = %c.data.custom_id, "botão do /status falhou");
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Ctrl+C ou SIGTERM (reinício da hospedagem).
+async fn sinal_de_parada() {
+    let ctrl_c = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        () = ctrl_c => {},
+        () = term => {},
+    }
+}

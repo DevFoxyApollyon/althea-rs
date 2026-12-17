@@ -11,7 +11,7 @@ Situação: ✅ pronto em Rust · 🟡 em parte · ⏳ planejado (só README) ·
 althea-rs/
   crates/
     althea-api/            (bin) Axum: /ponte/gm/v1 ✅, site e /admin ⏳, SSE ⏳
-    althea-bot/            (bin) Serenity + poise: comandos, botões, modais, eventos ⏳
+    althea-bot/            (bin althea) app único: bot, site, API; /status ✅, resto ⏳
     althea-worker/         (bin) jobs: auto-finalizador, incertos, backups, alertas ⏳
     althea-migrador/       (bin) MongoDB → PostgreSQL ⏳
     althea-dominio/        regras puras de denúncia, staff, punição e permissões ⏳
@@ -21,7 +21,7 @@ althea-rs/
     althea-mongo/          repositórios MongoDB (ponte) 🟡; some na Fase 4
     althea-db/             PostgreSQL com SQLx: migrations e repositórios ⏳
     althea-integracoes/    Discord REST, OAuth2, Web Push, YouTube, exportação ⏳
-  web/                     site em React + TypeScript (build estático) ⏳
+  web/public/              telas do site de hoje, servidas pelo Rust 🟡
   fixtures/                vetores compartilhados com o Node (protocolo e cifra)
   docs/                    auditoria e planos
   scripts/                 zip da Square Cloud
