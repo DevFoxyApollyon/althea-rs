@@ -10,7 +10,10 @@ use serenity::{ComponentInteraction, ComponentInteractionDataKind, Context, Moda
 
 use super::alvos::{eh_conta, eh_nick, limpar_motivo, motivos_por_acusado};
 use super::botoes::{eh_responsavel_em, staff_de_usuario};
-use super::gm::{BOTAO_EDITAR, MENU_ALVO, MODAL_ALVO, pedido_do_alvo};
+use super::gm::{
+    BOTAO_CADASTRAR_MOTIVO, BOTAO_EDITAR, MENU_ALVO, MODAL_ALVO, MODAL_CADASTRAR_MOTIVO,
+    pedido_do_alvo,
+};
 use super::punicao::{Quem, alvos_ativos, atualizar_mensagem_gm, em_json, servidor_gm};
 use crate::comandos::status_denuncia::Resposta;
 use crate::estado::Dados;
@@ -21,11 +24,13 @@ const MAX_ALVOS: usize = 30;
 const SO_RESPONSAVEL: &str = "❌ Só o responsável admin decide as punições para o jogo.";
 
 pub fn e_componente(id: &str) -> bool {
-    id.starts_with(BOTAO_EDITAR) || id.starts_with(MENU_ALVO)
+    id.starts_with(BOTAO_EDITAR)
+        || id.starts_with(MENU_ALVO)
+        || id.starts_with(BOTAO_CADASTRAR_MOTIVO)
 }
 
 pub fn e_modal(id: &str) -> bool {
-    id.starts_with(MODAL_ALVO)
+    id.starts_with(MODAL_ALVO) || id.starts_with(MODAL_CADASTRAR_MOTIVO)
 }
 
 fn txt(d: &Document, k: &str) -> String {
@@ -208,6 +213,10 @@ async fn abrir_modal(ctx: &Context, c: &ComponentInteraction, modal: &Value) {
 /// Botão "Editar" e menu do jogador.
 pub async fn componente(ctx: &Context, dados: &Dados, c: &ComponentInteraction) {
     let id = c.data.custom_id.as_str();
+    if id.starts_with(BOTAO_CADASTRAR_MOTIVO) {
+        abrir_cadastro(ctx, dados, c).await;
+        return;
+    }
     let menu = id.starts_with(MENU_ALVO);
     let prefixo = if menu { MENU_ALVO } else { BOTAO_EDITAR };
     let Some(pid) = id
@@ -493,8 +502,12 @@ pub async fn editar_alvo_gm(
     Ok(previa.err().unwrap_or_default())
 }
 
-/// Formulário do jogador.
+/// Formulário do jogador (ou do motivo novo).
 pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) {
+    if m.data.custom_id.starts_with(MODAL_CADASTRAR_MOTIVO) {
+        salvar_cadastro(ctx, dados, m).await;
+        return;
+    }
     let partes: Vec<&str> = m
         .data
         .custom_id
@@ -544,6 +557,169 @@ pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) {
     r.dizer(&texto).await;
 }
 
+fn ler_campo(m: &ModalInteraction, id: &str) -> String {
+    m.data
+        .components
+        .iter()
+        .flat_map(|l| l.components.iter())
+        .find_map(|c| match c {
+            serenity::ActionRowComponent::InputText(t) if t.custom_id == id => t.value.clone(),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// Nome sugerido para o motivo novo: o motivo escrito, só A-Z 0-9 espaço / + -.
+fn sugestao_de_nome(motivo: &str) -> String {
+    let n: String = motivos::normalizar(motivo)
+        .chars()
+        .map(|c| {
+            if c.is_ascii_uppercase() || c.is_ascii_digit() || " /+-".contains(c) {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    cortar(&n.split_whitespace().collect::<Vec<_>>().join(" "), 30)
+}
+
+/// `handleCadastrarMotivoGm`: formulário com o motivo escrito no aceite.
+async fn abrir_cadastro(ctx: &Context, dados: &Dados, c: &ComponentInteraction) {
+    let Some(pid) = c
+        .data
+        .custom_id
+        .strip_prefix(BOTAO_CADASTRAR_MOTIVO)
+        .and_then(|r| oid_de(r.split(':').next().unwrap_or_default()))
+    else {
+        return;
+    };
+    let Some(guild) = c.guild_id.map(|g| g.to_string()) else {
+        return;
+    };
+    let r = Resposta::de(ctx.http.clone(), c.id, &c.token);
+    if !eh_responsavel_em(dados, c.guild_id, c.member.as_ref()).await {
+        r.dizer(SO_RESPONSAVEL).await;
+        return;
+    }
+    let Some(p) = punicao_para_editar(ctx, dados, &r, pid, &guild).await else {
+        return;
+    };
+    let Some(fora) = alvos_ativos(&p)
+        .into_iter()
+        .find(|a| txt(a, "regra").is_empty() && !txt(a, "motivo").is_empty())
+    else {
+        r.dizer("✅ Todos os jogadores desta punição já têm motivo da tabela.")
+            .await;
+        return;
+    };
+    let campo = |id: &str, rotulo: &str, v: &str, max: usize, exemplo: &str, obrigatorio: bool| {
+        json!({ "type": 1, "components": [{
+            "type": 4, "custom_id": id, "label": rotulo, "style": 1, "required": obrigatorio,
+            "max_length": max, "value": cortar(v, max), "placeholder": exemplo,
+        }]})
+    };
+    let modal = json!({ "type": 9, "data": {
+        "custom_id": format!("{MODAL_CADASTRAR_MOTIVO}{}", pid.to_hex()),
+        "title": "Cadastrar motivo (todos os servidores)",
+        "components": [
+            campo("nome", "Nome (precisa aparecer no motivo escrito)", &sugestao_de_nome(&txt(&fora, "motivo")), 30, "Ex.: QUEBRA DE NEGOCIACAO", true),
+            campo("sinonimos", "Sinônimos (opcional, separados por vírgula)", "", 100, "Ex.: QRN, QUEBRA NEGOCIACAO", false),
+            campo("tipo", "Tipo (ban, cadeia ou neutro)", "ban", 6, "ban, cadeia ou neutro", true),
+            campo("tempo", "Tempo (neutro não usa)", "", 5, "Ban: dias (0 = permanente). Cadeia: minutos.", false),
+            campo("avisos", "Avisos", "0", 2, "0 a 10", false),
+        ],
+    }});
+    abrir_modal(ctx, c, &modal).await;
+}
+
+/// `handleModalCadastrarMotivoGm`: salva, reclassifica a fila e envia o que ficou completo.
+async fn salvar_cadastro(ctx: &Context, dados: &Dados, m: &ModalInteraction) {
+    let Some(pid) = oid_de(m.data.custom_id.trim_start_matches(MODAL_CADASTRAR_MOTIVO)) else {
+        return;
+    };
+    let r = Resposta::de(ctx.http.clone(), m.id, &m.token);
+    if !eh_responsavel_em(dados, m.guild_id, m.member.as_ref()).await {
+        r.dizer(SO_RESPONSAVEL).await;
+        return;
+    }
+    r.adiar().await;
+    let staff = staff_de_usuario(&m.user, m.member.as_ref());
+    let servidor = m
+        .guild_id
+        .and_then(|g| ctx.cache.guild(g).map(|g| g.name.clone()))
+        .unwrap_or_default();
+    let sinonimos: Vec<String> = ler_campo(m, "sinonimos")
+        .split([',', '|'])
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let tempo = ler_campo(m, "tempo");
+    let avisos = ler_campo(m, "avisos");
+    let tempo = if tempo.trim().is_empty() {
+        f64::NAN
+    } else {
+        numero_de_texto(tempo.trim())
+    };
+    let avisos = if avisos.trim().is_empty() {
+        0.0
+    } else {
+        numero_de_texto(avisos.trim())
+    };
+    let autor = format!(
+        "{} (Discord, {servidor}, Relatório de punições)",
+        m.user.tag()
+    );
+    let (tabela, item) = match motivos::cadastrar_motivo(
+        &dados.banco,
+        &ler_campo(m, "nome"),
+        sinonimos,
+        &ler_campo(m, "tipo"),
+        tempo,
+        avisos,
+        &autor,
+    )
+    .await
+    {
+        Ok(x) => x,
+        Err(erro) => {
+            r.dizer(&format!("❌ {erro}")).await;
+            return;
+        }
+    };
+    tracing::info!(
+        motivo = item.nome,
+        por = m.user.tag(),
+        grupo = item.grupo,
+        "motivo cadastrado pelo Relatório de punições"
+    );
+    let como = Quem {
+        id: staff.id.clone(),
+        nome: format!("{} (motivos)", staff.nome),
+    };
+    let enviadas = super::punicao::reclassificar_fila(ctx, dados, &tabela, Some(&como)).await;
+    // As provas da staff paradas por motivo fora da tabela são atualizadas na 7d.
+    let atual = match dados.banco.secundaria("pontepunicoes") {
+        Some(col) => col.find_one(doc! { "_id": pid }).await.ok().flatten(),
+        None => None,
+    };
+    let parada = atual.as_ref().is_some_and(|a| {
+        txt(a, "status") == "aceita" && alvos_ativos(a).iter().any(|x| txt(x, "regra").is_empty())
+    });
+    let fim = if enviadas.contains(&pid.to_hex()) {
+        " 📤 Esta punição foi enviada ao jogo."
+    } else if parada {
+        " ⚠️ Esta punição ainda tem jogador com motivo fora da tabela: o nome cadastrado precisa aparecer no motivo escrito. Use o Editar se for o caso."
+    } else {
+        ""
+    };
+    r.dizer(&format!(
+        "✅ Motivo **{}** cadastrado: {}. Vale para todos os servidores.{fim}",
+        item.nome, item.grupo
+    ))
+    .await;
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -582,6 +758,15 @@ mod testes {
             "Alvo 1: avisos inválidos (0 a 10)."
         );
         assert!(validar_alvos(&[]).is_err());
+    }
+
+    #[test]
+    fn nome_sugerido() {
+        assert_eq!(
+            sugestao_de_nome("Quebra de negociação!!"),
+            "QUEBRA DE NEGOCIACAO"
+        );
+        assert_eq!(sugestao_de_nome("rush/kos + cl"), "RUSH/KOS + CL");
     }
 
     #[test]

@@ -1561,6 +1561,107 @@ pub async fn aceitar_sem_jogo(
     Ok(())
 }
 
+/// `reclassificarFila`: motivo que entrou na tabela (ou mudou de punição) passa a valer
+/// para quem espera envio. Quem foi editado à mão e quem está sem motivo não mudam. A
+/// punição que estava parada só por motivo fora da tabela e ficou completa vai direto para
+/// o jogo em nome de `enviar_como`. Devolve os ids das enviadas.
+pub async fn reclassificar_fila(
+    ctx: &Context,
+    dados: &Dados,
+    tabela: &[motivos::Item],
+    enviar_como: Option<&Quem>,
+) -> Vec<String> {
+    let mut enviadas = Vec::new();
+    let Some(col) = colecao(dados, "pontepunicoes") else {
+        return enviadas;
+    };
+    let fila: Vec<Document> = match col.find(doc! { "status": "aceita" }).await {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => return enviadas,
+    };
+    for p in fila {
+        let todos: Vec<Document> = p
+            .get_array("alvos")
+            .map(|a| a.iter().filter_map(|b| b.as_document().cloned()).collect())
+            .unwrap_or_default();
+        let ativo = |a: &Document| !a.get_bool("removido").unwrap_or(false);
+        let estava_parada = todos.iter().any(|a| ativo(a) && txt(a, "regra").is_empty());
+        let mut mudou = false;
+        let alvos: Vec<Document> = todos
+            .into_iter()
+            .map(|a| {
+                let regra = txt(&a, "regra");
+                if !ativo(&a)
+                    || txt(&a, "motivo").is_empty()
+                    || regra.to_lowercase().starts_with("editado por")
+                {
+                    return a;
+                }
+                let c = motivos::classificar(&txt(&a, "motivo"), tabela);
+                if c.regra.is_empty() || c.cmd == "registro" {
+                    return a;
+                }
+                if regra == c.regra
+                    && txt(&a, "cmd") == c.cmd
+                    && numero(&a, "tempo") == c.tempo
+                    && numero(&a, "avisos") == c.avisos
+                {
+                    return a;
+                }
+                mudou = true;
+                let mut b = a;
+                b.insert("cmd", c.cmd);
+                b.insert("tempo", c.tempo);
+                b.insert("avisos", c.avisos);
+                b.insert("regra", c.regra);
+                b
+            })
+            .collect();
+        if !mudou {
+            continue;
+        }
+        let Ok(pid) = p.get_object_id("_id") else {
+            continue;
+        };
+        let atualizada = col
+            .find_one_and_update(
+                doc! { "_id": pid, "status": "aceita", "versao": p.get("versao").cloned().unwrap_or(Bson::Int32(0)) },
+                doc! { "$set": { "alvos": alvos }, "$inc": { "versao": 1 } },
+            )
+            .return_document(mongodb::options::ReturnDocument::After)
+            .await
+            .ok()
+            .flatten();
+        let Some(atualizada) = atualizada else {
+            continue;
+        };
+        let lista: Vec<Document> = atualizada
+            .get_array("alvos")
+            .map(|a| a.iter().filter_map(|b| b.as_document().cloned()).collect())
+            .unwrap_or_default();
+        let completa = lista
+            .iter()
+            .all(|a| !ativo(a) || !txt(a, "regra").is_empty());
+        if completa {
+            atualizar_mensagens_discord(ctx, &atualizada, LIBERADO).await;
+        }
+        atualizar_mensagem_gm(ctx, dados, pid).await;
+        if let Some(quem) = enviar_como
+            && estava_parada
+            && lista.iter().any(ativo)
+            && completa
+        {
+            match enviar_ao_jogo(ctx, dados, pid, &txt(&atualizada, "guildId"), quem).await {
+                Ok(_) => enviadas.push(pid.to_hex()),
+                Err(erro) => {
+                    tracing::warn!(punicao = %pid, %erro, "punição corrigida pela tabela, mas não foi enviada")
+                }
+            }
+        }
+    }
+    enviadas
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

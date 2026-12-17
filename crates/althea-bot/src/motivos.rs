@@ -426,8 +426,225 @@ pub async fn obter_tabela(banco: &Banco) -> mongodb::error::Result<Vec<Item>> {
     Ok(tabela_das_regras(&regras_globais(banco).await?))
 }
 
+/// Um motivo como chega para salvar (do Discord ou do site).
+#[derive(Debug, Clone, Default)]
+pub struct Entrada {
+    pub nome: String,
+    pub sinonimos: Vec<String>,
+    pub cmd: String,
+    /// `Number(...)` do JavaScript: NaN quando não é número.
+    pub tempo: f64,
+    pub avisos: f64,
+    pub texto: String,
+}
+
+/// `limpar` de `validarTabela`: maiúsculas, sem acento, só A-Z 0-9 espaço / + -.
+fn limpar_nome(t: &str) -> String {
+    let n: String = normalizar(t)
+        .chars()
+        .filter(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || " /+-".contains(*c))
+        .collect();
+    cortar(&n.split_whitespace().collect::<Vec<_>>().join(" "), 30)
+}
+
+/// `validarTabela`: as regras como ficam gravadas.
+pub fn validar_tabela(lista: &[Entrada]) -> Result<Vec<Document>, String> {
+    if lista.len() > 150 {
+        return Err("Tabela inválida (até 150 motivos).".into());
+    }
+    let mut regras = Vec::new();
+    let mut vistos: Vec<String> = Vec::new();
+    for (i, b) in lista.iter().enumerate() {
+        let n = i + 1;
+        let nome = limpar_nome(&b.nome);
+        let sinonimos: Vec<String> = b
+            .sinonimos
+            .iter()
+            .map(|s| limpar_nome(s))
+            .filter(|s| !s.is_empty())
+            .take(5)
+            .filter(|s| *s != nome)
+            .collect();
+        if nome.chars().count() < 2 {
+            return Err(format!("Motivo {n}: nome muito curto."));
+        }
+        if vistos.contains(&nome) {
+            return Err(format!("Motivo \"{nome}\" repetido."));
+        }
+        if b.cmd == "registro" {
+            let texto = cortar(
+                &b.texto.split_whitespace().collect::<Vec<_>>().join(" "),
+                60,
+            );
+            vistos.push(nome.clone());
+            regras.push(doc! { "nome": nome, "sinonimos": sinonimos, "cmd": "registro", "tempo": 0, "avisos": 0,
+                "texto": if texto.is_empty() { "Neutro".to_owned() } else { texto } });
+            continue;
+        }
+        if b.cmd != "ban" && b.cmd != "cadeia" {
+            return Err(format!(
+                "Motivo {nome}: tipo inválido (ban, cadeia ou neutro)."
+            ));
+        }
+        let inteiro = |f: f64| f.is_finite() && f.fract() == 0.0;
+        if !inteiro(b.tempo)
+            || !(0.0..=99999.0).contains(&b.tempo)
+            || (b.cmd == "cadeia" && b.tempo == 0.0)
+        {
+            return Err(format!("Motivo {nome}: tempo inválido."));
+        }
+        if !inteiro(b.avisos) || !(0.0..=10.0).contains(&b.avisos) {
+            return Err(format!("Motivo {nome}: avisos inválidos (0 a 10)."));
+        }
+        vistos.push(nome.clone());
+        regras.push(doc! { "nome": nome, "sinonimos": sinonimos, "cmd": &b.cmd, "tempo": b.tempo as i64, "avisos": b.avisos as i64, "texto": "" });
+    }
+    Ok(regras)
+}
+
+/// `limparCache`.
+pub fn limpar_cache() {
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// `salvarTabela`. `pode_apagar`: só o dono apaga ou renomeia motivo (ou volta à padrão).
+pub async fn salvar_tabela(
+    banco: &Banco,
+    lista: &[Entrada],
+    autor: &str,
+    pode_apagar: bool,
+) -> Result<Vec<Item>, String> {
+    let regras = validar_tabela(lista)?;
+    if !pode_apagar {
+        let propria = !regras_globais(banco)
+            .await
+            .map_err(|e| e.to_string())?
+            .is_empty();
+        let atual = obter_tabela(banco).await.map_err(|e| e.to_string())?;
+        if propria && lista.is_empty() {
+            return Err("Só o dono do bot pode voltar para a tabela padrão.".into());
+        }
+        let novos: Vec<&str> = regras
+            .iter()
+            .filter_map(|r| r.get_str("nome").ok())
+            .collect();
+        let sumiram: Vec<String> = atual
+            .iter()
+            .map(|t| t.nome.clone())
+            .filter(|n| !novos.contains(&n.as_str()))
+            .collect();
+        if !sumiram.is_empty() {
+            return Err(format!(
+                "Só o dono do bot pode apagar ou renomear motivos: {}.",
+                sumiram
+                    .iter()
+                    .take(10)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    let col = banco
+        .secundaria("pontemotivos")
+        .ok_or("Banco secundário não configurado.")?;
+    let agora = althea_mongo::bson::DateTime::now();
+    col.update_one(
+        doc! { "chave": "global" },
+        doc! {
+            "$set": { "regras": regras, "definidas": true, "atualizadoPor": cortar(if autor.is_empty() { "Sistema" } else { autor }, 80), "updatedAt": agora },
+            "$setOnInsert": { "createdAt": agora, "__v": 0 },
+        },
+    )
+    .upsert(true)
+    .await
+    .map_err(|e| e.to_string())?;
+    limpar_cache();
+    obter_tabela(banco).await.map_err(|e| e.to_string())
+}
+
+/// `cadastrarMotivo`: um motivo novo no fim da tabela. Devolve (tabela, item novo).
+pub async fn cadastrar_motivo(
+    banco: &Banco,
+    nome: &str,
+    sinonimos: Vec<String>,
+    tipo: &str,
+    tempo: f64,
+    avisos: f64,
+    autor: &str,
+) -> Result<(Vec<Item>, Item), String> {
+    let cmd = match tipo.trim().to_lowercase().as_str() {
+        "ban" => "ban",
+        "cadeia" => "cadeia",
+        "neutro" | "registro" => "registro",
+        _ => return Err("Tipo precisa ser ban, cadeia ou neutro.".into()),
+    };
+    let tabela = obter_tabela(banco).await.map_err(|e| e.to_string())?;
+    let mut lista: Vec<Entrada> = tabela
+        .iter()
+        .map(|t| Entrada {
+            nome: t.nome.clone(),
+            sinonimos: t.sinonimos.iter().skip(1).cloned().collect(),
+            cmd: t.cmd.clone(),
+            tempo: t.tempo as f64,
+            avisos: t.avisos as f64,
+            texto: t.texto.clone(),
+        })
+        .collect();
+    let item = Entrada {
+        nome: nome.to_owned(),
+        sinonimos,
+        cmd: cmd.to_owned(),
+        tempo: if cmd == "registro" { 0.0 } else { tempo },
+        avisos: if cmd == "registro" { 0.0 } else { avisos },
+        texto: String::new(),
+    };
+    let novo = validar_tabela(std::slice::from_ref(&item))?
+        .pop()
+        .ok_or("Tabela inválida.")?;
+    let nome_novo = novo.get_str("nome").unwrap_or_default().to_owned();
+    let sin_novos: Vec<String> = novo
+        .get_array("sinonimos")
+        .map(|a| {
+            a.iter()
+                .filter_map(Bson::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let existentes: Vec<&String> = tabela.iter().flat_map(|t| t.sinonimos.iter()).collect();
+    let repetidos: Vec<String> = std::iter::once(nome_novo.clone())
+        .chain(sin_novos.iter().cloned())
+        .filter(|n| existentes.contains(&n))
+        .collect();
+    if !repetidos.is_empty() {
+        return Err(format!(
+            "{} já está na tabela. Para mudar a punição dele, use /ponte motivos.",
+            repetidos.join(", ")
+        ));
+    }
+    lista.push(Entrada {
+        nome: nome_novo.clone(),
+        sinonimos: sin_novos,
+        cmd: cmd.to_owned(),
+        tempo: item.tempo,
+        avisos: item.avisos,
+        texto: novo.get_str("texto").unwrap_or_default().to_owned(),
+    });
+    let salva = salvar_tabela(banco, &lista, autor, false).await?;
+    let item = salva
+        .iter()
+        .find(|t| t.nome == nome_novo)
+        .cloned()
+        .ok_or("Motivo não ficou na tabela.")?;
+    Ok((salva, item))
+}
+
 #[cfg(test)]
 mod testes {
+    /// Os testes de banco dividem o cache da tabela: um de cada vez.
+    static TRAVA_DO_CACHE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     use super::*;
     use serde_json::Value;
 
@@ -485,6 +702,8 @@ mod testes {
         let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
             return;
         };
+        let _vez = TRAVA_DO_CACHE.lock().await;
+        limpar_cache();
         let p = uri.replace("/?", "/althea_motivos_p?");
         let sec = uri.replace("/?", "/althea_motivos_s?");
         let banco = Banco::conectar(&p, Some(&sec)).await.expect("conecta");
@@ -506,5 +725,117 @@ mod testes {
             .expect("salvo");
         assert!(salvo.get_bool("definidas").expect("definidas"));
         assert_eq!(salvo.get_array("regras").expect("regras").len(), 1);
+    }
+
+    #[test]
+    fn valida_tabela_como_o_node() {
+        let e = |nome: &str, cmd: &str, tempo: f64, avisos: f64| Entrada {
+            nome: nome.into(),
+            sinonimos: vec!["qrn".into(), nome.into()],
+            cmd: cmd.into(),
+            tempo,
+            avisos,
+            texto: String::new(),
+        };
+        let r = validar_tabela(&[e("Quebra de negociação!", "ban", 3.0, 1.0)]).expect("ok");
+        assert_eq!(r[0].get_str("nome").expect("n"), "QUEBRA DE NEGOCIACAO");
+        assert_eq!(r[0].get_array("sinonimos").expect("s").len(), 1);
+        assert_eq!(
+            validar_tabela(&[e("x", "ban", 1.0, 0.0)]).expect_err("e"),
+            "Motivo 1: nome muito curto."
+        );
+        assert_eq!(
+            validar_tabela(&[e("AB", "cadeia", 0.0, 0.0)]).expect_err("e"),
+            "Motivo AB: tempo inválido."
+        );
+        assert_eq!(
+            validar_tabela(&[e("AB", "ban", f64::NAN, 0.0)]).expect_err("e"),
+            "Motivo AB: tempo inválido."
+        );
+        assert_eq!(
+            validar_tabela(&[e("AB", "kick", 1.0, 0.0)]).expect_err("e"),
+            "Motivo AB: tipo inválido (ban, cadeia ou neutro)."
+        );
+        assert_eq!(
+            validar_tabela(&[e("AB", "ban", 1.0, 0.0), e("ab", "ban", 1.0, 0.0)]).expect_err("e"),
+            "Motivo \"AB\" repetido."
+        );
+        let n = validar_tabela(&[e("FLOOD", "registro", 9.0, 9.0)]).expect("ok");
+        assert_eq!(n[0].get_str("texto").expect("t"), "Neutro");
+    }
+
+    /// Cadastrar no fim da tabela; nome repetido e apagar sem ser o dono são recusados.
+    #[tokio::test]
+    async fn cadastra_motivo_no_banco() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let _vez = TRAVA_DO_CACHE.lock().await;
+        let banco = Banco::conectar(
+            &uri.replace("/?", "/althea_cad_p?"),
+            Some(&uri.replace("/?", "/althea_cad_s?")),
+        )
+        .await
+        .expect("conecta");
+        banco
+            .secundaria("pontemotivos")
+            .expect("sec")
+            .drop()
+            .await
+            .ok();
+        banco
+            .secundaria("ponteservidores")
+            .expect("sec")
+            .drop()
+            .await
+            .ok();
+        banco.principal("globalconfigs").drop().await.ok();
+        limpar_cache();
+        let antes = obter_tabela(&banco).await.expect("tabela").len();
+        let (tabela, item) = cadastrar_motivo(
+            &banco,
+            "Quebra de negociação",
+            vec!["qrn".into()],
+            "Ban",
+            3.0,
+            1.0,
+            "teste",
+        )
+        .await
+        .expect("cadastra");
+        assert_eq!(tabela.len(), antes + 1);
+        assert_eq!(item.nome, "QUEBRA DE NEGOCIACAO");
+        assert!(
+            classificar("fez QRN no rp", &tabela)
+                .regra
+                .starts_with("QUEBRA DE NEGOCIACAO")
+        );
+        let erro = cadastrar_motivo(&banco, "QRN", vec![], "ban", 1.0, 0.0, "t")
+            .await
+            .expect_err("repetido");
+        assert!(erro.contains("já está na tabela"), "{erro}");
+        let mut menos: Vec<Entrada> = tabela
+            .iter()
+            .skip(1)
+            .map(|t| Entrada {
+                nome: t.nome.clone(),
+                sinonimos: t.sinonimos.iter().skip(1).cloned().collect(),
+                cmd: t.cmd.clone(),
+                tempo: t.tempo as f64,
+                avisos: t.avisos as f64,
+                texto: t.texto.clone(),
+            })
+            .collect();
+        let erro = salvar_tabela(&banco, &menos, "t", false)
+            .await
+            .expect_err("apagar");
+        assert!(erro.starts_with("Só o dono do bot pode apagar"), "{erro}");
+        menos.clear();
+        assert_eq!(
+            salvar_tabela(&banco, &menos, "t", false)
+                .await
+                .expect_err("padrão"),
+            "Só o dono do bot pode voltar para a tabela padrão."
+        );
     }
 }
