@@ -25,13 +25,15 @@ pub fn e_botao(id: &str) -> bool {
 
 /// `staffDe`.
 pub fn staff_de(c: &ComponentInteraction) -> Quem {
+    staff_de_usuario(&c.user, c.member.as_ref())
+}
+
+pub fn staff_de_usuario(user: &serenity::User, membro: Option<&serenity::Member>) -> Quem {
     Quem {
-        id: c.user.id.to_string(),
-        nome: c
-            .member
-            .as_ref()
+        id: user.id.to_string(),
+        nome: membro
             .map(|m| m.display_name().to_owned())
-            .unwrap_or_else(|| c.user.name.clone()),
+            .unwrap_or_else(|| user.name.clone()),
     }
 }
 
@@ -52,7 +54,15 @@ fn id_do_botao(custom_id: &str, prefixo: &str) -> Option<ObjectId> {
 
 /// `ehResponsavelAdmin`.
 pub async fn eh_responsavel(dados: &Dados, c: &ComponentInteraction) -> bool {
-    let Some(g) = c.guild_id else {
+    eh_responsavel_em(dados, c.guild_id, c.member.as_ref()).await
+}
+
+pub async fn eh_responsavel_em(
+    dados: &Dados,
+    guild: Option<serenity::GuildId>,
+    membro: Option<&serenity::Member>,
+) -> bool {
+    let Some(g) = guild else {
         return false;
     };
     let cargo = dados
@@ -62,11 +72,7 @@ pub async fn eh_responsavel(dados: &Dados, c: &ComponentInteraction) -> bool {
         .ok()
         .flatten()
         .and_then(|c| c.cargos.responsavel_admin);
-    cargo.is_some_and(|cargo| {
-        c.member
-            .as_ref()
-            .is_some_and(|m| m.roles.iter().any(|r| r.get() == cargo))
-    })
+    cargo.is_some_and(|cargo| membro.is_some_and(|m| m.roles.iter().any(|r| r.get() == cargo)))
 }
 
 pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) {

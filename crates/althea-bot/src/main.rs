@@ -389,6 +389,16 @@ async fn eventos(
                 tracing::warn!(%erro, "formulário do /link falhou");
             }
             if let serenity::Interaction::Component(c) = interaction
+                && ponte::editar::e_componente(&c.data.custom_id)
+            {
+                ponte::editar::componente(ctx, dados, c).await;
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && ponte::editar::e_modal(&m.data.custom_id)
+            {
+                ponte::editar::modal(ctx, dados, m).await;
+            }
+            if let serenity::Interaction::Component(c) = interaction
                 && ponte::botoes::e_botao(&c.data.custom_id)
             {
                 ponte::botoes::botao(ctx, dados, c).await;
