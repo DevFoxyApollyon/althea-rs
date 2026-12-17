@@ -1,0 +1,456 @@
+//! Troca de motivo de um ban que já existe (porta de `services/ponteSamp/trocaDeBan.js`).
+//!
+//! Conta com ban do bot ainda valendo: em vez de pedir para a gamemode somar (que mantém o
+//! motivo antigo), o bot manda desbanir e o ban novo espera ("aguardando") o desban, com os
+//! dias que faltavam + os novos e o motivo juntado. Se o desban falhar, sai o ban de antes.
+
+use althea_mongo::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
+use futures_util::TryStreamExt as _;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+use super::alvos::{SUFIXO_MOTIVO, motivo_com_sufixo};
+use super::gm::motivo_para_gamemode;
+use crate::banco::Banco;
+
+pub const DIA_MS: i64 = 24 * 60 * 60 * 1000;
+pub const MOTIVO_DESBAN: &str = "Troca de motivo do ban";
+/// Desban sem resposta por mais disto: o ban sai do jeito antigo.
+pub const ESPERA_MAXIMA_MS: i64 = 15 * 60 * 1000;
+const FINAIS: [&str; 5] = ["aplicada", "simulada", "recusada", "erro", "cancelado"];
+
+/// Partes de um motivo, sem a marca [DC]: "KOS + CL [DC]" vira ["KOS", "CL"].
+pub fn partes_do_motivo(motivo: &str) -> Vec<String> {
+    static SUF: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\s*\[DC\]\s*$").expect("regex"));
+    SUF.replace(motivo, "")
+        .split('+')
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// `juntarMotivos`: o anterior + o novo, sem repetir, até 60 com [DC]. Não cabendo, saem
+/// primeiro as partes mais antigas do anterior.
+pub fn juntar_motivos(anterior: &str, novo: &str) -> String {
+    let novas = partes_do_motivo(novo);
+    let mut vistas: Vec<String> = novas.iter().map(|t| t.to_uppercase()).collect();
+    let mut antigas: Vec<String> = Vec::new();
+    for t in partes_do_motivo(anterior) {
+        let chave = t.to_uppercase();
+        if !vistas.contains(&chave) {
+            vistas.push(chave);
+            antigas.push(t);
+        }
+    }
+    let limite = 60 - SUFIXO_MOTIVO.len() - 1;
+    let juntar = |a: &[String]| -> String {
+        a.iter()
+            .chain(novas.iter())
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" + ")
+    };
+    while !antigas.is_empty() && juntar(&antigas).encode_utf16().count() > limite {
+        antigas.remove(0);
+    }
+    let todas = juntar(&antigas);
+    motivo_para_gamemode(&motivo_com_sufixo(if todas.is_empty() {
+        novo
+    } else {
+        &todas
+    }))
+}
+
+/// Ban do bot ainda valendo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BanAtivo {
+    pub permanente: bool,
+    pub restante_dias: i64,
+    pub motivo: String,
+}
+
+fn ms(b: Option<&Bson>) -> Option<i64> {
+    match b? {
+        Bson::DateTime(d) => Some(d.timestamp_millis()),
+        _ => None,
+    }
+}
+
+pub fn numero(d: &Document, k: &str) -> i64 {
+    match d.get(k) {
+        Some(Bson::Int32(n)) => i64::from(*n),
+        Some(Bson::Int64(n)) => *n,
+        Some(Bson::Double(f)) => *f as i64,
+        _ => 0,
+    }
+}
+
+/// O cálculo de `banAtivoDoBot` sobre os eventos já ordenados por `respondidoEm`.
+pub fn ban_ativo_dos_eventos(eventos: &[Document], agora: i64) -> Option<BanAtivo> {
+    let mut fim = 0i64;
+    let mut permanente = false;
+    let mut motivo = String::new();
+    for e in eventos {
+        let em = ms(e.get("respondidoEm")).unwrap_or(0);
+        if e.get_str("tipo").unwrap_or_default() == "desbanir" {
+            fim = 0;
+            permanente = false;
+            motivo.clear();
+            continue;
+        }
+        let m = e.get_str("motivo").unwrap_or_default();
+        if !m.is_empty() {
+            m.clone_into(&mut motivo);
+        }
+        let tempo = numero(e, "tempo");
+        if tempo == 0 {
+            permanente = true;
+            continue;
+        }
+        fim = fim.max(em) + tempo * DIA_MS;
+    }
+    if permanente {
+        return Some(BanAtivo {
+            permanente: true,
+            restante_dias: i64::MAX,
+            motivo,
+        });
+    }
+    if fim <= agora {
+        return None;
+    }
+    let restante = ((fim - agora) as f64 / DIA_MS as f64).round() as i64;
+    Some(BanAtivo {
+        permanente: false,
+        restante_dias: restante.max(1),
+        motivo,
+    })
+}
+
+/// `banAtivoDoBot`: pelo histórico de pedidos aplicados neste servidor.
+pub async fn ban_ativo_do_bot(
+    banco: &Banco,
+    guild_id: &str,
+    conta: i64,
+    agora: i64,
+) -> mongodb::error::Result<Option<BanAtivo>> {
+    if conta == 0 {
+        return Ok(None);
+    }
+    let Some(col) = banco.secundaria("pontepedidosgm") else {
+        return Ok(None);
+    };
+    let eventos: Vec<Document> = col
+        .find(doc! {
+            "guildId": guild_id, "conta": althea_mongo::numero(conta), "status": "aplicada",
+            "tipo": { "$in": ["ban", "desbanir"] }, "teste": { "$ne": true }, "respondidoEm": { "$ne": null },
+        })
+        .projection(doc! { "tipo": 1, "tempo": 1, "motivo": 1, "respondidoEm": 1 })
+        .sort(doc! { "respondidoEm": 1 })
+        .await?
+        .try_collect()
+        .await?;
+    Ok(ban_ativo_dos_eventos(&eventos, agora))
+}
+
+/// `pedidoDeDesban`: só tira o ban e sai um milissegundo antes do ban na fila.
+pub fn pedido_de_desban(ban: &Document, id: ObjectId) -> Document {
+    let criado = ms(ban.get("criadoEm")).unwrap_or_else(|| DateTime::now().timestamp_millis());
+    doc! {
+        "_id": id,
+        "punicaoId": ObjectId::new(),
+        "alvoId": ObjectId::new(),
+        "rodada": 1,
+        "denunciaId": ban.get("denunciaId").cloned().unwrap_or(Bson::Null),
+        "guildId": ban.get("guildId").cloned().unwrap_or(Bson::Null),
+        "tipo": "desbanir",
+        "conta": ban.get("conta").cloned().unwrap_or(Bson::Int32(0)),
+        "nick": ban.get_str("nick").unwrap_or_default(),
+        "tempo": 0,
+        "avisos": 0,
+        "somar": false,
+        "motivo": MOTIVO_DESBAN,
+        "aprovadoPor": ban.get("aprovadoPor").cloned().unwrap_or(Bson::Null),
+        "teste": ban.get_bool("teste").unwrap_or(false),
+        "confirmadoPor": ban.get("confirmadoPor").cloned().unwrap_or(Bson::Array(vec![])),
+        "status": "aprovado",
+        "troca": true,
+        "criadoEm": DateTime::from_millis(criado - 1),
+    }
+}
+
+/// `prepararTrocas`: para cada ban em conta com ban ativo do bot, um desbanir antes e o ban
+/// esperando por ele.
+pub async fn preparar_trocas(
+    banco: &Banco,
+    pedidos: Vec<Document>,
+    max_ban_dias: i64,
+    agora: i64,
+) -> Vec<Document> {
+    let max = if max_ban_dias == 0 { 90 } else { max_ban_dias };
+    let mut saida = Vec::new();
+    for p in pedidos {
+        let conta = numero(&p, "conta");
+        if p.get_str("tipo").unwrap_or_default() != "ban"
+            || conta == 0
+            || p.get_bool("teste").unwrap_or(false)
+        {
+            saida.push(p);
+            continue;
+        }
+        let tempo = numero(&p, "tempo");
+        let novo_permanente = tempo == 0;
+        let guild = p.get_str("guildId").unwrap_or_default().to_owned();
+        let ativo = ban_ativo_do_bot(banco, &guild, conta, agora)
+            .await
+            .ok()
+            .flatten();
+        let Some(ativo) =
+            ativo.filter(|a| !a.permanente && (novo_permanente || a.restante_dias + tempo <= max))
+        else {
+            saida.push(p);
+            continue;
+        };
+        let id_desban = ObjectId::new();
+        saida.push(pedido_de_desban(&p, id_desban));
+        let motivo = p.get_str("motivo").unwrap_or_default().to_owned();
+        let somar = p.get_bool("somar").unwrap_or(true);
+        let mut ban = p;
+        ban.insert(
+            "tempo",
+            if novo_permanente {
+                0
+            } else {
+                ativo.restante_dias + tempo
+            },
+        );
+        ban.insert("somar", false);
+        ban.insert("motivo", juntar_motivos(&ativo.motivo, &motivo));
+        ban.insert("motivoAnterior", ativo.motivo.clone());
+        ban.insert("status", "aguardando");
+        ban.insert("troca", true);
+        ban.insert("esperaPedidoId", id_desban);
+        ban.insert(
+            "seDesbanirFalhar",
+            doc! { "tempo": tempo, "somar": somar, "motivo": motivo },
+        );
+        saida.push(ban);
+    }
+    saida
+}
+
+async fn liberar(banco: &Banco, filtro: Document, deu_certo: bool) -> u64 {
+    let Some(col) = banco.secundaria("pontepedidosgm") else {
+        return 0;
+    };
+    let mut f = filtro;
+    f.insert("status", "aguardando");
+    let Ok(cursor) = col.find(f).await else {
+        return 0;
+    };
+    let esperando: Vec<Document> = cursor.try_collect().await.unwrap_or_default();
+    let mut liberados = 0;
+    for ban in esperando {
+        let set = if deu_certo {
+            doc! { "status": "aprovado" }
+        } else if ban.get_bool("correcao").unwrap_or(false) {
+            doc! { "status": "cancelado", "codigo": "DESBAN_FALHOU" }
+        } else {
+            let falha = ban.get_document("seDesbanirFalhar").ok();
+            let tempo = falha
+                .and_then(|f| f.get("tempo"))
+                .filter(|b| !matches!(b, Bson::Null))
+                .cloned()
+                .unwrap_or_else(|| ban.get("tempo").cloned().unwrap_or(Bson::Int32(0)));
+            let somar = falha.and_then(|f| f.get_bool("somar").ok()).unwrap_or(true);
+            let motivo = falha
+                .and_then(|f| f.get_str("motivo").ok())
+                .filter(|m| !m.is_empty())
+                .unwrap_or_else(|| ban.get_str("motivo").unwrap_or_default())
+                .to_owned();
+            doc! { "status": "aprovado", "tempo": tempo, "somar": somar, "troca": false, "motivo": motivo, "motivoAnterior": "" }
+        };
+        if let Ok(id) = ban.get_object_id("_id")
+            && let Ok(r) = col
+                .update_one(
+                    doc! { "_id": id, "status": "aguardando" },
+                    doc! { "$set": set },
+                )
+                .await
+        {
+            liberados += r.modified_count;
+        }
+    }
+    liberados
+}
+
+/// `liberarDepoisDoDesban`: desbanido (ou já não estava banida) sai o ban com o total;
+/// qualquer outra resposta, o de antes.
+pub async fn liberar_depois_do_desban(banco: &Banco, desban: &Document) -> u64 {
+    let status = desban.get_str("status").unwrap_or_default();
+    if !desban.get_bool("troca").unwrap_or(false)
+        || desban.get_str("tipo").unwrap_or_default() != "desbanir"
+        || !FINAIS.contains(&status)
+    {
+        return 0;
+    }
+    let certo = status == "aplicada"
+        || status == "simulada"
+        || (status == "recusada" && desban.get_str("codigo").unwrap_or_default() == "NAO_BANIDO");
+    let Ok(id) = desban.get_object_id("_id") else {
+        return 0;
+    };
+    liberar(banco, doc! { "esperaPedidoId": id }, certo).await
+}
+
+/// `liberarEsperasVencidas` (a cada 30 s): ban esperando um desban incerto, cancelado ou
+/// velho sai do jeito antigo.
+pub async fn liberar_esperas_vencidas(banco: &Banco, agora: i64) -> u64 {
+    let Some(col) = banco.secundaria("pontepedidosgm") else {
+        return 0;
+    };
+    let Ok(cursor) = col
+        .find(doc! { "status": "aguardando" })
+        .projection(doc! { "esperaPedidoId": 1, "criadoEm": 1 })
+        .await
+    else {
+        return 0;
+    };
+    let esperando: Vec<Document> = cursor.try_collect().await.unwrap_or_default();
+    let mut liberados = 0;
+    for ban in esperando {
+        let desban = match ban.get_object_id("esperaPedidoId") {
+            Ok(id) => col
+                .find_one(doc! { "_id": id })
+                .projection(doc! { "status": 1, "codigo": 1, "tipo": 1, "troca": 1 })
+                .await
+                .ok()
+                .flatten(),
+            Err(_) => None,
+        };
+        let status = desban
+            .as_ref()
+            .map(|d| d.get_str("status").unwrap_or_default().to_owned())
+            .unwrap_or_default();
+        if let Some(d) = &desban
+            && FINAIS.contains(&status.as_str())
+        {
+            liberados += liberar_depois_do_desban(banco, d).await;
+            continue;
+        }
+        let velho = agora - ms(ban.get("criadoEm")).unwrap_or(0) > ESPERA_MAXIMA_MS;
+        if (desban.is_none() || status == "incerto" || velho)
+            && let Ok(id) = ban.get_object_id("_id")
+        {
+            liberados += liberar(banco, doc! { "_id": id }, false).await;
+        }
+    }
+    liberados
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn juntar_como_o_node() {
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../fixtures/vetores_troca.json")).expect("json");
+        for c in v["juntar"].as_array().expect("juntar") {
+            let (a, n) = (c["a"].as_str().expect("a"), c["n"].as_str().expect("n"));
+            assert_eq!(
+                juntar_motivos(a, n),
+                c["r"].as_str().expect("r"),
+                "{a} | {n}"
+            );
+        }
+        for c in v["ativo"].as_array().expect("ativo") {
+            let eventos: Vec<Document> = c["eventos"]
+                .as_array()
+                .expect("eventos")
+                .iter()
+                .map(|e| {
+                    doc! {
+                        "tipo": e["tipo"].as_str().expect("tipo"),
+                        "tempo": e["tempo"].as_i64().expect("tempo"),
+                        "motivo": e["motivo"].as_str().unwrap_or_default(),
+                        "respondidoEm": DateTime::from_millis(e["em"].as_i64().expect("em")),
+                    }
+                })
+                .collect();
+            let r = ban_ativo_dos_eventos(&eventos, c["agora"].as_i64().expect("agora"));
+            let e = &c["r"];
+            match r {
+                None => assert!(e.is_null(), "{c}"),
+                Some(b) => {
+                    assert_eq!(b.permanente, e["permanente"].as_bool().expect("p"), "{c}");
+                    if !b.permanente {
+                        assert_eq!(
+                            b.restante_dias,
+                            e["restanteDias"].as_i64().expect("d"),
+                            "{c}"
+                        );
+                    }
+                    assert_eq!(b.motivo, e["motivo"].as_str().expect("m"), "{c}");
+                }
+            }
+        }
+    }
+
+    /// Conta com ban de dias do bot: desbanir antes e o ban esperando, com o total e o motivo
+    /// juntado; depois do desban, o ban sai; desban que falha, sai o de antes.
+    #[tokio::test]
+    async fn troca_no_banco() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let banco = Banco::conectar(
+            &uri.replace("/?", "/althea_troca_p?"),
+            Some(&uri.replace("/?", "/althea_troca_s?")),
+        )
+        .await
+        .expect("conecta");
+        let col = banco.secundaria("pontepedidosgm").expect("sec");
+        col.drop().await.ok();
+        let agora = DateTime::now().timestamp_millis();
+        col.insert_one(doc! {
+            "guildId": "g", "conta": 7, "status": "aplicada", "tipo": "ban", "teste": false, "tempo": 3,
+            "motivo": "RUSH [DC]", "respondidoEm": DateTime::from_millis(agora - DIA_MS),
+        })
+        .await
+        .expect("insere");
+        let ban = |conta: i64, teste: bool| {
+            doc! { "_id": ObjectId::new(), "guildId": "g", "conta": conta, "tipo": "ban", "tempo": 5, "somar": true,
+            "motivo": "KOS [DC]", "teste": teste, "aprovadoPor": "x", "criadoEm": DateTime::from_millis(agora) }
+        };
+        let saida = preparar_trocas(
+            &banco,
+            vec![ban(7, false), ban(8, false), ban(7, true)],
+            90,
+            agora,
+        )
+        .await;
+        assert_eq!(saida.len(), 4);
+        assert_eq!(saida[0].get_str("tipo").expect("t"), "desbanir");
+        assert_eq!(saida[1].get_str("status").expect("s"), "aguardando");
+        assert_eq!(numero(&saida[1], "tempo"), 2 + 5);
+        assert_eq!(saida[1].get_str("motivo").expect("m"), "RUSH + KOS [DC]");
+        assert_eq!(saida[2].get_str("status").unwrap_or("aprovado"), "aprovado");
+        col.insert_many(saida[..2].to_vec()).await.expect("insere");
+        let mut desban = saida[0].clone();
+        desban.insert("status", "recusada");
+        desban.insert("codigo", "ERRO_X");
+        assert_eq!(liberar_depois_do_desban(&banco, &desban).await, 1);
+        let liberado = col
+            .find_one(doc! { "_id": saida[1].get_object_id("_id").expect("id") })
+            .await
+            .expect("busca")
+            .expect("existe");
+        assert_eq!(liberado.get_str("status").expect("s"), "aprovado");
+        assert_eq!(numero(&liberado, "tempo"), 5);
+        assert_eq!(liberado.get_str("motivo").expect("m"), "KOS [DC]");
+        assert!(!liberado.get_bool("troca").expect("troca"));
+    }
+}

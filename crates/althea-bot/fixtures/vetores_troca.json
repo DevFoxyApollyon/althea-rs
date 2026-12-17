@@ -1,0 +1,177 @@
+{
+ "juntar": [
+  {
+   "a": "RUSH [DC]",
+   "n": "KOS + CL [DC]",
+   "r": "RUSH + KOS + CL [DC]"
+  },
+  {
+   "a": "",
+   "n": "saav [DC]",
+   "r": "saav [DC]"
+  },
+  {
+   "a": "saav [DC]",
+   "n": "SAAV [DC]",
+   "r": "SAAV [DC]"
+  },
+  {
+   "a": "dm + rush + kos [DC]",
+   "n": "rush + cl [dc]",
+   "r": "dm + kos + rush + cl [DC]"
+  },
+  {
+   "a": "Motivo bem grande numero um + outro motivo grande dois [DC]",
+   "n": "Novo motivo comprido de verdade [DC]",
+   "r": "Novo motivo comprido de verdade [DC]"
+  },
+  {
+   "a": "a + b + c + d + e + f + g + h + i + j + k + l [DC]",
+   "n": "motivo novo com quarenta letras aqui [DC]",
+   "r": "i + j + k + l + motivo novo com quarenta letras aqui [DC]"
+  },
+  {
+   "a": "Ação [DC]",
+   "n": "Ilegal [DC]",
+   "r": "Acao + Ilegal [DC]"
+  },
+  {
+   "a": "x",
+   "n": "y",
+   "r": "x + y [DC]"
+  }
+ ],
+ "ativo": [
+  {
+   "eventos": [],
+   "agora": 1800000000000,
+   "r": null
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 3,
+     "motivo": "a [DC]",
+     "em": 1799913600000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": false,
+    "restanteDias": 2,
+    "motivo": "a [DC]"
+   }
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 3,
+     "motivo": "a",
+     "em": 1799568000000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": null
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 3,
+     "motivo": "a",
+     "em": 1799827200000
+    },
+    {
+     "tipo": "ban",
+     "tempo": 5,
+     "motivo": "b",
+     "em": 1799913600000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": false,
+    "restanteDias": 6,
+    "motivo": "b"
+   }
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 0,
+     "motivo": "perm",
+     "em": 1799913600000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": true,
+    "restanteDias": null,
+    "motivo": "perm"
+   }
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 0,
+     "motivo": "perm",
+     "em": 1799740800000
+    },
+    {
+     "tipo": "desbanir",
+     "tempo": 0,
+     "motivo": "x",
+     "em": 1799827200000
+    },
+    {
+     "tipo": "ban",
+     "tempo": 2,
+     "motivo": "",
+     "em": 1799913600000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": false,
+    "restanteDias": 1,
+    "motivo": ""
+   }
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 1,
+     "motivo": "c",
+     "em": 1799917200000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": false,
+    "restanteDias": 1,
+    "motivo": "c"
+   }
+  },
+  {
+   "eventos": [
+    {
+     "tipo": "ban",
+     "tempo": 1,
+     "motivo": "c",
+     "em": 1799913660000
+    }
+   ],
+   "agora": 1800000000000,
+   "r": {
+    "permanente": false,
+    "restanteDias": 1,
+    "motivo": "c"
+   }
+  }
+ ]
+}

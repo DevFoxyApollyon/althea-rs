@@ -978,6 +978,17 @@ pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) -> Result
     Ok(())
 }
 
+/// `comoDenuncia`: as provas no formato de denúncia que a ponte lê.
+pub fn como_denuncia(d: &Document) -> Document {
+    let campo = |k: &str| d.get(k).cloned().unwrap_or(althea_mongo::bson::Bson::Null);
+    doc! {
+        "_id": campo("_id"), "guildId": campo("guildId"), "acusado": campo("acusadoAceite"),
+        "acusadoId": campo("acusadoAceite"), "motivo": campo("motivo"), "motivoAceite": campo("motivoAceite"),
+        "provas": campo("provas"), "channelId": campo("channelId"), "messageId": campo("messageId"),
+        "threadId": campo("threadId"),
+    }
+}
+
 /// `recusarNaCadeia`: registro de provas recusado pela Cadeia Staff (só marca).
 pub async fn recusar_na_cadeia(
     ctx: &Context,

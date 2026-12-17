@@ -3,3 +3,5 @@
 pub mod alvos;
 pub mod gm;
 pub mod organizacao;
+pub mod punicao;
+pub mod troca;

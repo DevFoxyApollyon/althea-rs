@@ -24,7 +24,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
-| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node; inclui `/tempban`, senha da staff e o envio ao jogo do aceite das provas da staff |
+| 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | 🟡 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban. Falta: botões do embed, resposta da gamemode no Discord, `/desbanir`, `/tempban`, `/ponte`, senha da staff, envio do aceite das provas |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
@@ -62,7 +62,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `Handlers/messageDeleteHandler.js` ✅ (`apagadas.rs`; as mensagens dos canais de denúncia ficam guardadas por 30 minutos, como o cache do Node)
 - [ ] `Handlers/messageEvents.js` 🟡 `mensagens.rs`: registro e espelhos das mensagens, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; falta o aviso ao site (etapa 8); bloqueado não usa "!" (checagem do poise)
 - [ ] `Handlers/ponteGamemode.js` ⏳
-- [ ] `Handlers/statusDenuncia/acoesStatus.js` 🟡 Analisar, Recusar, `log_recusar_` ✅; `log_aceitar_` e recusa por mensagem/desfeita com a ponte (etapa 7)
+- [ ] `Handlers/statusDenuncia/acoesStatus.js` 🟡 Analisar, Recusar, `log_recusar_` e `log_aceitar_` ✅ (sem a senha da Cadeia Staff, que vem na 7c); recusa por mensagem/desfeita com a ponte (etapa 7)
 - [x] `Handlers/statusDenuncia/adicionarJogador.js` ✅
 - [x] `Handlers/statusDenuncia/botoesStatus.js` ✅
 - [x] `Handlers/statusDenuncia/mensagensStatus.js` ✅
@@ -93,7 +93,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 
 - [ ] `services/bloqueioBot.js` 🟡 (`bloqueio.rs`: barra comandos, botões e formulários, e bloqueia quem tira o dono; a lista na tela vem com o painel da ponte)
-- [ ] `services/ponteSamp/aceite.js` ⏳
+- [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`; falta `voltarParaCadeiaStaff`, `reclassificarFila`, `refazerSemJogador`
 - [ ] `services/ponteSamp/acessoAdmin.js` ⏳
 - [ ] `services/ponteSamp/alertasGm.js` ⏳
 - [ ] `services/ponteSamp/aoVivo.js` ⏳
@@ -103,7 +103,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `services/ponteSamp/conexoesGm.js` ⏳
 - [ ] `services/ponteSamp/constantes.js` 🟡 tabela padrão de motivos em `motivos.rs`; o resto vem com a ponte
 - [ ] `services/ponteSamp/desbanirGm.js` ⏳
-- [ ] `services/ponteSamp/discordGm.js` ⏳
+- [ ] `services/ponteSamp/discordGm.js` 🟡 `ponte/gm.rs` (embed e pedido, conferidos com o Node) e `ponte/punicao.rs` (postar, atualizar, `enviarAoJogo`, `nicksConhecidos`); faltam os botões (Editar, Cancelar, Sem ir ao jogo, sugestão, cadastrar motivo)
 - [ ] `services/ponteSamp/eventosGm.js` ⏳
 - [ ] `services/ponteSamp/gestao.js` ⏳
 - [ ] `services/ponteSamp/incertosGm.js` ⏳
@@ -112,7 +112,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
 - [ ] `services/ponteSamp/seguranca.js` ⏳
-- [ ] `services/ponteSamp/trocaDeBan.js` ⏳
+- [ ] `services/ponteSamp/trocaDeBan.js` 🟡 `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas; falta `corrigirBanSomado` e o ciclo de 30 s
 - [ ] `services/ponteSamp/validacao.js` 🟡 `separarContas` e `classificarMotivo` feitos; falta validar alvos e tabela (etapa 7)
 - [x] `services/rankService.js` ✅
 
@@ -231,8 +231,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/PonteConexaoGm.js` ⏳
 - [ ] `models/PonteEventoGm.js` ⏳
 - [ ] `models/PonteMotivos.js` ⏳
-- [ ] `models/PontePedidoGm.js` ⏳
-- [ ] `models/PontePunicao.js` ⏳
+- [x] `models/PontePedidoGm.js` ✅ gravado com os padrões do esquema (`ponte/punicao.rs`)
+- [x] `models/PontePunicao.js` ✅ gravado com os padrões do esquema (`ponte/punicao.rs`)
 - [ ] `models/PonteServidor.js` ⏳
 - [ ] `models/PonteUso.js` ⏳
 - [ ] `models/RascunhoDenuncia.js` ⏳

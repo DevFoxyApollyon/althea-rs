@@ -3,8 +3,8 @@
 //! `utils/atualizarStatus.js` e da parte de menu de `utils/feedback.js`.
 //!
 //! Botões do tópico: Reivindicar, Analisar, Aceitar (formulário de punição), Recusar e
-//! Add Player; e o "Recusar" da Cadeia Staff (`log_recusar_`). O "Aceitar" da Cadeia Staff
-//! (`log_aceitar_`) manda para a gamemode e vem com a ponte (etapa 7).
+//! Add Player; e o "Aceitar" e o "Recusar" da Cadeia Staff (`log_aceitar_`, `log_recusar_`).
+//! O "Aceitar" põe a punição na fila da gamemode (ponte) e já envia.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +38,7 @@ pub const BOTOES: [&str; 5] = [
     "add_player",
 ];
 pub const PREFIXO_LOG_RECUSAR: &str = "log_recusar_";
+pub const PREFIXO_LOG_ACEITAR: &str = "log_aceitar_";
 pub const MODAL_PUNICAO: &str = "punishment_modal";
 pub const MODAL_ADD_PLAYER: &str = "add_player_modal";
 const TRAVA_EXPIRA_MS: i64 = 2 * 60 * 1000;
@@ -45,7 +46,9 @@ const DIAS_CONFLITO: i64 = 7;
 const PRAZO_ACOES_DIAS: i64 = 30;
 
 pub fn e_botao(id: &str) -> bool {
-    BOTOES.contains(&id) || id.starts_with(PREFIXO_LOG_RECUSAR)
+    BOTOES.contains(&id)
+        || id.starts_with(PREFIXO_LOG_RECUSAR)
+        || id.starts_with(PREFIXO_LOG_ACEITAR)
 }
 
 pub fn e_modal(id: &str) -> bool {
@@ -518,7 +521,7 @@ async fn limpar(ctx: &Context, canal: ChannelId, tipo: Limpeza) {
     }
 }
 
-fn codigo(erro: &serenity::Error) -> Option<isize> {
+pub(crate) fn codigo(erro: &serenity::Error) -> Option<isize> {
     match erro {
         serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(r)) => Some(r.error.code),
         _ => None,
@@ -931,6 +934,9 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         s @ ("analiser" | "aceitar" | "recusar") => mudar_status(ctx, dados, &acao, &r, s).await,
         id if id.starts_with(PREFIXO_LOG_RECUSAR) => {
             recusar_pela_cadeia(ctx, dados, c, &acao, &r).await
+        }
+        id if id.starts_with(PREFIXO_LOG_ACEITAR) => {
+            aceitar_pela_cadeia(ctx, dados, c, &acao, &r).await
         }
         _ => {}
     }
@@ -2246,6 +2252,239 @@ pub async fn recusar(
     sincronizar_botoes(ctx, a.topico, "recusada", a.clicada.as_ref()).await;
 }
 
+/// Mensagens da Cadeia Staff com o "Aceitar" em andamento (`_logButtonLocks`).
+static ACEITES_DA_CADEIA: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<u64>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// "Aceitar" da Cadeia Staff (`executarAcaoDaCadeia` + `handleLogAceitarButton`): marca a
+/// confirmação, põe a punição na fila da gamemode e já envia.
+async fn aceitar_pela_cadeia(
+    ctx: &Context,
+    dados: &Dados,
+    c: &ComponentInteraction,
+    a: &Acao,
+    r: &Resposta,
+) {
+    r.adiar().await;
+    let message_id = c
+        .data
+        .custom_id
+        .trim_start_matches(PREFIXO_LOG_ACEITAR)
+        .to_owned();
+    let guild = a.guild_id.to_string();
+    let denuncia = dados
+        .banco
+        .denuncias()
+        .find_one(doc! { "messageId": &message_id, "guildId": &guild })
+        .await
+        .ok()
+        .flatten();
+    let (denuncia, provas) = match denuncia {
+        Some(d) => (d, None),
+        None => {
+            let p = dados
+                .banco
+                .principal("denunciastaffs")
+                .find_one(doc! { "messageId": &message_id, "guildId": &guild })
+                .await
+                .ok()
+                .flatten();
+            let Some(p) = p else {
+                r.dizer("❌ Denúncia não encontrada.").await;
+                return;
+            };
+            (
+                super::provastaff::como_denuncia(&p),
+                p.get_object_id("_id").ok(),
+            )
+        }
+    };
+    let chave = c.message.id.get();
+    if !ACEITES_DA_CADEIA
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(chave)
+    {
+        r.dizer("⏳ Esta confirmação já está sendo processada.")
+            .await;
+        return;
+    }
+    aceitar_na_cadeia(ctx, dados, c, a, r, &denuncia).await;
+    ACEITES_DA_CADEIA
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&chave);
+    if let Some(id) = provas {
+        let _ = dados
+            .banco
+            .principal("denunciastaffs")
+            .update_one(
+                doc! { "_id": id, "cadeia.status": "" },
+                doc! { "$set": { "cadeia.status": "aceita" } },
+            )
+            .await;
+    }
+}
+
+async fn aceitar_na_cadeia(
+    ctx: &Context,
+    dados: &Dados,
+    c: &ComponentInteraction,
+    a: &Acao,
+    r: &Resposta,
+    denuncia: &Document,
+) {
+    let config = dados
+        .banco
+        .config_do_servidor(a.guild_id)
+        .await
+        .ok()
+        .flatten();
+    let cargo = config.as_ref().and_then(|c| c.cargos.responsavel_admin);
+    if !a.staff.tem(cargo) {
+        let nome = cargo.map_or("`Responsável Admin não configurado`".to_owned(), |c| {
+            format!("<@&{c}>")
+        });
+        r.dizer(&format!("❌ Apenas o cargo {nome} pode usar estes botões."))
+            .await;
+        return;
+    }
+    let botoes: Vec<String> = c
+        .message
+        .components
+        .iter()
+        .flat_map(|l| l.components.iter())
+        .filter_map(|b| match b {
+            ActionRowComponent::Button(b) => match &b.data {
+                ButtonKind::NonLink { custom_id, .. } => Some(custom_id.clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    if !botoes.iter().any(|b| b.starts_with("log_")) {
+        r.dizer("ℹ️ Esta confirmação já foi processada.").await;
+        return;
+    }
+    let confirmacao = format!(
+        " ||{}|| por <@{}>",
+        data_hora_brasilia(SystemTime::now()),
+        c.user.id
+    );
+    let thread = id_de(denuncia, "threadId");
+    let componentes = match thread {
+        Some(t) if botoes.iter().any(|b| b.starts_with("entrar_topico:")) => {
+            vec![botao_entrar_no_topico(t)]
+        }
+        _ => vec![],
+    };
+    let editada = c
+        .channel_id
+        .edit_message(
+            &ctx.http,
+            c.message.id,
+            EditMessage::new()
+                .content(format!("{}{confirmacao}", c.message.content))
+                .components(componentes),
+        )
+        .await;
+    let editada = match editada {
+        Ok(m) => m,
+        Err(erro) if codigo(&erro) == Some(10008) => {
+            r.dizer("⚠️ A mensagem de confirmação não existe mais.")
+                .await;
+            return;
+        }
+        Err(erro) => {
+            tracing::error!(%erro, "erro ao confirmar aceite no canal de logs");
+            r.dizer("❌ Não foi possível atualizar a confirmação no canal de logs.")
+                .await;
+            return;
+        }
+    };
+    let quem = crate::ponte::punicao::Quem {
+        id: c.user.id.to_string(),
+        nome: c
+            .member
+            .as_ref()
+            .map(|m| m.display_name().to_owned())
+            .unwrap_or_else(|| c.user.name.clone()),
+    };
+    use crate::ponte::punicao::{self as ponte, Aceite};
+    let resultado = ponte::registrar_aceite(
+        ctx,
+        dados,
+        denuncia,
+        "canal_staff",
+        &quem,
+        Some((editada.channel_id.get(), editada.id.get())),
+    )
+    .await;
+    let mut linha = match &resultado {
+        Some(Aceite::SoRegistro) => {
+            "\n📝 Motivo neutro: só visual, não vai para o jogo.".to_owned()
+        }
+        Some(Aceite::Reaberta(_)) => "\n🔁 Punição reaberta: estava cancelada.".to_owned(),
+        Some(Aceite::Atualizada(_)) => {
+            "\n🔁 Punição para o jogo refeita com o ID e o motivo deste aceite.".to_owned()
+        }
+        Some(Aceite::JaExistia { aceito_por, status }) => match status.as_str() {
+            "aplicada" => "\nℹ️ Esta punição já foi aplicada no jogo.".to_owned(),
+            "executando" => {
+                "\nℹ️ Esta punição já foi enviada ao jogo e está esperando a resposta.".to_owned()
+            }
+            "cancelada" => "\nℹ️ Esta punição foi cancelada.".to_owned(),
+            _ => format!(
+                "\nℹ️ Já está na fila do jogo (aceita por {}).",
+                if aceito_por.is_empty() {
+                    "outra pessoa"
+                } else {
+                    aceito_por
+                }
+            ),
+        },
+        Some(Aceite::Criado(_)) => {
+            "\n⏳ Esperando envio ao jogo no Relatório de punições.".to_owned()
+        }
+        None => String::new(),
+    };
+    if resultado.is_some()
+        && let Ok(did) = denuncia.get_object_id("_id")
+    {
+        match ponte::enviar_no_aceite(ctx, dados, &a.guild_id.to_string(), did, &quem).await {
+            Some(Ok(e)) => {
+                linha = format!(
+                    "\n📤 Enviada à gamemode ({} pedido(s)).{}",
+                    e.pedidos,
+                    if e.teste {
+                        " 🧪 Modo teste: só simula."
+                    } else {
+                        ""
+                    }
+                );
+            }
+            Some(Err(erro)) => {
+                linha.push_str(&format!(
+                    "\n⚠️ Não foi para a gamemode: {erro} Use \"Enviar ao jogo\" no Relatório de punições."
+                ));
+                tracing::warn!(denuncia = %did, %erro, "não foi para a gamemode no aceite da Cadeia Staff");
+            }
+            None => {}
+        }
+    }
+    r.dizer(&format!("✅ Cadeia staff aceita{linha}")).await;
+    let http = ctx.http.clone();
+    let token = c.token.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        if let Err(erro) = http.delete_original_interaction_response(&token).await
+            && !matches!(codigo(&erro), Some(10008 | 10062))
+        {
+            tracing::warn!(%erro, "não foi possível remover a confirmação ephemeral");
+        }
+    });
+}
+
 /// "Recusar" da Cadeia Staff (`handleLogRecusarButton`), só para o responsável.
 async fn recusar_pela_cadeia(
     ctx: &Context,
@@ -2562,7 +2801,12 @@ mod testes {
             Limpeza::Reanalise
         ));
         assert!(!entra_na_limpeza("oi", Limpeza::Analise));
-        assert!(e_botao("log_recusar_123") && e_botao("aceitar") && !e_botao("log_aceitar_1"));
+        assert!(
+            e_botao("log_recusar_123")
+                && e_botao("aceitar")
+                && e_botao("log_aceitar_1")
+                && !e_botao("log_x")
+        );
     }
 
     #[test]
