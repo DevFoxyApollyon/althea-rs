@@ -78,7 +78,7 @@ subdomínio `althea-api-rs`).
 .\scripts\pacote.ps1
 ```
 
-Gera `althea-rs-squarecloud.zip` sem `target/` e com o `.env` de produção. O zip tem segredos:
+Gera `althea-rs-squarecloud.zip` sem `target/` e com o mesmo `.env` do bot (`..\althea\.env`, mais `LOG_FORMATO=json`). O zip tem segredos:
 não compartilhe. Depois de subir, ligue no `.env` do bot `PONTE_GM_RUST_URL` com o endereço
 que o script mostra e, para começar por uma gamemode, `PONTE_GM_RUST_CONEXOES`.
 

@@ -1,7 +1,8 @@
 ﻿# Monta o zip da althea-api para a Square Cloud:  .\scripts\pacote.ps1
 #
 # App separado do bot em Node. O zip leva o projeto sem target/ (a Square Cloud compila com
-# cargo) e um .env de produção feito a partir do .env desta pasta (LOG_FORMATO=json).
+# cargo) e o MESMO .env do bot (../althea/.env), mais LOG_FORMATO=json. Sem o bot ao lado,
+# usa o .env desta pasta.
 # O zip contém segredos: não compartilhe nem suba no git.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -21,7 +22,9 @@ function Read-Chaves([string]$arquivo) {
     return $valores
 }
 
-$env_ = Read-Chaves (Join-Path $raiz '.env')
+$envBot = Join-Path (Split-Path -Parent $raiz) 'althea\.env'
+$arquivoEnv = if (Test-Path $envBot) { $envBot } else { Join-Path $raiz '.env' }
+$env_ = Read-Chaves $arquivoEnv
 if (-not $env_['SECONDARY_DB_URI']) { throw 'Defina SECONDARY_DB_URI no .env (veja .env.example).' }
 $faltam = $necessarias | Where-Object { -not $env_[$_] }
 if ($faltam) { Write-Warning "Sem $($faltam -join ', ') no .env: a API sobe, mas a ponte fica desligada ou sem chave." }
@@ -45,7 +48,8 @@ try {
         $nome = $a.FullName.Substring($raiz.Length + 1).Replace('\', '/')
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $a.FullName, $nome, [IO.Compression.CompressionLevel]::Optimal)
     }
-    $linhas = @($necessarias | Where-Object { $env_[$_] } | ForEach-Object { "$_=$($env_[$_])" }) + @('LOG_FORMATO=json', 'RUST_LOG=info')
+    # O .env inteiro, linha por linha (comentários inclusive), mais o formato do log.
+    $linhas = @([IO.File]::ReadAllLines($arquivoEnv) | Where-Object { $_ -notmatch '^\s*(LOG_FORMATO|RUST_LOG)\s*=' }) + @('LOG_FORMATO=json', 'RUST_LOG=info')
     $entrada = $zip.CreateEntry('.env')
     $escritor = New-Object IO.StreamWriter($entrada.Open(), (New-Object Text.UTF8Encoding($false)))
     $escritor.NewLine = "`n"
@@ -57,5 +61,6 @@ try {
 
 $kb = [math]::Round((Get-Item $saida).Length / 1KB)
 Write-Output "Zip pronto: $saida ($kb KB, $($arquivos.Count + 1) arquivos)"
+Write-Output ".env do zip: copiado de $arquivoEnv"
 Write-Output "Endereço: $url (teste: $url/saude)"
 Write-Output "No bot em Node: PONTE_GM_RUST_URL=$url no .env (e PONTE_GM_RUST_CONEXOES para começar por uma gamemode)."
