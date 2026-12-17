@@ -150,12 +150,18 @@ async fn processar(ctx: &Context, dados: &Dados, evento: &Document) -> Result<()
         }
         "resultado" => processar_resultado(ctx, dados, evento).await,
         "ip_bloqueado" => {
-            // O alerta no canal da ponte vem com os alertas (alertasGm, 7b).
-            tracing::warn!(
-                ip = txt(evento, "ip"),
-                guild = txt(evento, "guildId"),
-                "IP bloqueado na API da gamemode"
-            );
+            let minutos = match numero(evento, "minutos") {
+                0 => 10,
+                n => n,
+            };
+            super::alertas::alertar_ip_bloqueado(
+                ctx,
+                dados,
+                &txt(evento, "ip"),
+                &txt(evento, "guildId"),
+                minutos,
+            )
+            .await;
             Ok(())
         }
         _ => Ok(()),
@@ -351,6 +357,12 @@ async fn efeitos(
     conexao: &Document,
     d: &Document,
 ) {
+    // Pausa longa (PAUSADO por mais de 15 min) vira um aviso só no Log Admin.
+    super::alertas::registrar_resposta(
+        conexao,
+        &txt(d, "codigo"),
+        DateTime::now().timestamp_millis(),
+    );
     if !evento.get_bool("novo").unwrap_or(false) {
         return;
     }
@@ -451,14 +463,10 @@ async fn efeitos(
             "[PonteGm] Pedido {pid}: a gamemode \"{nome}\" teve 3 TIMEOUTs seguidos. Reenvio automático segurado para não punir em dobro; confira no jogo e use os botões do aviso de pedido incerto. Volta sozinho quando ela responder."
         );
     }
-    // Os alertas de selo inválido e de devoluções (alertasGm), a pausa longa
-    // (jobs/alertaGamemode) e os avisos de incerto vêm na 7b.
-    if let Some(alerta) = evento.get_str("alerta").ok().filter(|a| !a.is_empty()) {
-        tracing::warn!(
-            pedido = pid,
-            alerta,
-            "alerta da ponte (o aviso no Discord vem na 7b)"
-        );
+    match evento.get_str("alerta").unwrap_or_default() {
+        "selo" => super::alertas::alertar_selo_invalido(ctx, dados, conexao, pedido).await,
+        "devolucoes" => super::alertas::alertar_devolucoes(ctx, dados, pedido).await,
+        _ => {}
     }
 }
 

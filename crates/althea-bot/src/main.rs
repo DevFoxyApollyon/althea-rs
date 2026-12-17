@@ -252,6 +252,7 @@ async fn eventos(
             espelhos::iniciar(ctx.clone(), dados);
             ponte::eventos::iniciar(ctx.clone(), dados);
             ponte::incertos::iniciar(ctx.clone(), dados);
+            ponte::alertas::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,
