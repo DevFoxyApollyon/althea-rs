@@ -262,6 +262,13 @@ async fn eventos(
                 dados.metricas().erro(Instant::now());
                 tracing::warn!(%erro, modal = %m.data.custom_id, "formulário da denúncia falhou");
             }
+            if let serenity::Interaction::Component(c) = interaction
+                && c.data.custom_id == comandos::finalizar::BOTAO
+                && let Err(erro) = comandos::finalizar::botao(ctx, dados, c).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, "botão Finalizar falhou");
+            }
             // Se um dia o serenity ler o formulário de denúncia, ele chega aqui: mesmo caminho.
             if let serenity::Interaction::Modal(m) = interaction
                 && comandos::denuncia_envio::plataforma_do_formulario(&m.data.custom_id).is_some()

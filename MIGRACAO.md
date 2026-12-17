@@ -21,7 +21,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 1 | API da gamemode | ✅ contrato igual ao Node |
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
 | 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); Corrigir dados, Abrir Ticket e avaliação do atendimento também; falta: Aceitar da Cadeia Staff e refazer a punição na fila ao corrigir (ponte, etapa 7), Finalizar (etapa 4). Pronto quando: denúncia completa num servidor de teste |
-| 4 | Auto-finalizador e exportação HTML/ZIP | denúncia exporta e fecha |
+| 4 | Auto-finalizador e exportação HTML/ZIP | 🟡 4a feita: botão Finalizar (HTML, ZIP em partes, Cloud e Backup, DM, tranca tópico e espelhos); falta 4b: auto-finalizador. Pronto quando: denúncia exporta e fecha |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | sem o repasse do Node |
@@ -53,7 +53,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [x] `Handlers/LogManager.js` ✅ (`comandos/status_denuncia.rs`, `embed_de_log`)
 - [x] `Handlers/corrigirHandler.js` ✅ (refazer a punição na fila vem com a ponte, etapa 7)
-- [ ] `Handlers/exportDenuncia.js` ⏳
+- [x] `Handlers/exportDenuncia.js` ✅ (`comandos/finalizar.rs`)
 - [ ] `Handlers/handlerStatusButton.js` ⏳
 - [ ] `Handlers/interactionEvents.js` ⏳
 - [ ] `Handlers/interactionHandler.js` ⏳
@@ -249,7 +249,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/advancedMonitoring.js` ⏳
 - [ ] `utils/agendador.js` ⏳
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
-- [ ] `utils/arquivosTemp.js` ⏳
+- [ ] `utils/arquivosTemp.js` 🟡 pasta, download e ZIP ✅; `limparTempAntigos` com o auto-finalizador
 - [x] `utils/atualizarStatus.js` ✅ (texto conferido com o Node)
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
 - [ ] `utils/avisoResposta.js` ⏳
@@ -261,10 +261,10 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/denunciasTravadas.js` ⏳
 - [x] `utils/dmSegura.js` ✅ `dm.rs`
 - [ ] `utils/env.js` ⏳
-- [ ] `utils/espelhos.js` ⏳
+- [ ] `utils/espelhos.js` 🟡 `fecharEspelhos` ✅; limpeza periódica na etapa 9
 - [x] `utils/esperas.js` ✅ `servidor.rs`
 - [ ] `utils/eventosDenuncia.js` ⏳
-- [ ] `utils/exportUtils.js` ⏳
+- [x] `utils/exportUtils.js` ✅
 - [x] `utils/feedback.js` ✅ (`comandos/denuncia_extras.rs`)
 - [ ] `utils/garantirDependencias.js` ⏳
 - [ ] `utils/historicoPainel.js` ⏳
@@ -290,7 +290,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/usuariosIsentos.js` ⏳
 - [x] `utils/validacaoDenuncia.js` ✅ `validacao.rs`, conferido contra o Node em 62 textos (fixtures/vetores_validacao_denuncia.json)
 - [ ] `utils/youtubeUtils.js` 🟡 links, ID e título (vídeo HL); a remoção de vídeo no tópico vem com os eventos de mensagem
-- [ ] `utils/zip.js` ⏳
+- [x] `utils/zip.js` ✅ (crate zip, mesmos formatos guardados sem compressão)
 
 ### Scripts
 
