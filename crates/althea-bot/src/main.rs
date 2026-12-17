@@ -8,12 +8,14 @@
 mod apagadas;
 mod auto_finalizador;
 mod banco;
+mod bloqueio;
 mod comandos;
 mod config;
 mod dm;
 mod estado;
 mod formulario;
 mod isentos;
+mod membros;
 mod mensagens;
 mod motivos;
 mod ranking_diario;
@@ -99,6 +101,24 @@ async fn main() -> ExitCode {
                 prefix: Some("!".into()),
                 ..Default::default()
             },
+            // Bloqueado pelo dono do bot: nenhum comando (barra ou "!").
+            command_check: Some(|ctx| {
+                Box::pin(async move {
+                    if !bloqueio::esta_bloqueado(&ctx.data().banco, ctx.author().id.get()).await {
+                        return Ok(true);
+                    }
+                    if let poise::Context::Application(_) = ctx {
+                        let _ = ctx
+                            .send(
+                                poise::CreateReply::default()
+                                    .content(bloqueio::AVISO_BLOQUEADO)
+                                    .ephemeral(true),
+                            )
+                            .await;
+                    }
+                    Ok(false)
+                })
+            }),
             pre_command: |ctx| {
                 Box::pin(async move {
                     ctx.data().contar_comando();
@@ -200,6 +220,10 @@ async fn registrar_comandos(
 }
 
 async fn ao_errar(erro: poise::FrameworkError<'_, &'static Dados, Erro>) {
+    // Bloqueado: o aviso já foi respondido na checagem.
+    if let poise::FrameworkError::CommandCheckFailed { error: None, .. } = erro {
+        return;
+    }
     if let Some(ctx) = erro.ctx() {
         ctx.data().metricas().erro(Instant::now());
     }
@@ -218,6 +242,7 @@ async fn eventos(
         serenity::FullEvent::Ready { data_about_bot } => {
             auto_finalizador::iniciar(ctx.clone(), dados);
             ranking_diario::iniciar(ctx.clone(), dados);
+            membros::iniciar(ctx.clone(), dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,
@@ -232,6 +257,25 @@ async fn eventos(
                     .join(", "),
                 "BOT ONLINE"
             );
+        }
+        serenity::FullEvent::GuildMemberUpdate {
+            old_if_available,
+            event,
+            ..
+        } => {
+            membros::atualizado(ctx, dados, old_if_available.as_ref(), event).await;
+        }
+        serenity::FullEvent::GuildMemberAddition { new_member } => {
+            membros::entrou(ctx, dados, new_member).await;
+        }
+        serenity::FullEvent::GuildBanAddition {
+            guild_id,
+            banned_user,
+        } => {
+            membros::saiu(ctx, dados, *guild_id, banned_user.id, true).await;
+        }
+        serenity::FullEvent::GuildMemberRemoval { guild_id, user, .. } => {
+            membros::saiu(ctx, dados, *guild_id, user.id, false).await;
         }
         serenity::FullEvent::Message { new_message } => {
             mensagens::criada(ctx, dados, new_message).await;
@@ -252,6 +296,19 @@ async fn eventos(
         }
         serenity::FullEvent::InteractionCreate { interaction } => {
             dados.contar_interacao();
+            // Bloqueado pelo dono do bot: nenhum botão ou formulário (comando já barrado
+            // na checagem do poise).
+            let barrar = match interaction {
+                serenity::Interaction::Component(c) => Some((c.user.id, c.id, c.token.as_str())),
+                serenity::Interaction::Modal(m) => Some((m.user.id, m.id, m.token.as_str())),
+                _ => None,
+            };
+            if let Some((user, id, token)) = barrar
+                && bloqueio::esta_bloqueado(&dados.banco, user.get()).await
+            {
+                bloqueio::avisar_bloqueado(ctx, id.get(), token).await;
+                return Ok(());
+            }
             if let serenity::Interaction::Component(c) = interaction
                 && comandos::denuncia::e_botao(&c.data.custom_id)
             {
@@ -301,6 +358,13 @@ async fn eventos(
             {
                 dados.metricas().erro(Instant::now());
                 tracing::warn!(%erro, modal = %m.data.custom_id, "formulário das provas da staff falhou");
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && m.data.custom_id == comandos::link::MODAL_LINK
+                && let Err(erro) = comandos::link::modal(ctx, dados, m).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, "formulário do /link falhou");
             }
             if let serenity::Interaction::Component(c) = interaction
                 && c.data.custom_id == comandos::finalizar::BOTAO
@@ -372,6 +436,10 @@ async fn tratar_formulario(
     envio: formulario::EnvioFormulario,
 ) {
     dados.contar_interacao();
+    if bloqueio::esta_bloqueado(&dados.banco, envio.usuario_id).await {
+        bloqueio::avisar_bloqueado(ctx, envio.interacao_id, &envio.token).await;
+        return;
+    }
     if comandos::denuncia_envio::plataforma_do_formulario(&envio.custom_id).is_some() {
         comandos::denuncia_envio::tratar(ctx, dados, envio).await;
     } else if envio.custom_id == comandos::provastaff::MODAL_REGISTRO {

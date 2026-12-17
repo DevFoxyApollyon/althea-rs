@@ -58,7 +58,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `Handlers/interactionEvents.js` ⏳
 - [ ] `Handlers/interactionHandler.js` ⏳
 - [x] `Handlers/leiaAvisoHandler.js` ✅ aviso no fim do canal (`denuncia_envio.rs`)
-- [ ] `Handlers/memberEvents.js` ⏳
+- [x] `Handlers/memberEvents.js` ✅ (`membros.rs`: apelido, apelido de volta ao entrar, bloqueio de quem tira o dono)
 - [x] `Handlers/messageDeleteHandler.js` ✅ (`apagadas.rs`; as mensagens dos canais de denúncia ficam guardadas por 30 minutos, como o cache do Node)
 - [ ] `Handlers/messageEvents.js` 🟡 `mensagens.rs`: registro e espelhos das mensagens, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; falta o aviso ao site (etapa 8) e o bloqueio do dono nos comandos "!"
 - [ ] `Handlers/ponteGamemode.js` ⏳
@@ -71,7 +71,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `Handlers/ticketExterno.js` ✅ (`comandos/denuncia_extras.rs`)
 - [x] `commands/denuncia.js` ✅ `comandos/denuncia.rs` e `denuncia_envio.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile, formulário com anexos (lido cru, ver `formulario.rs`), envio completo (tópico privado ou público, espelhos, anexos, motivo crítico, denúncias em massa, DM ao acusado, aviso no fim do canal), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta só `liberarTopicosPrivadosNoServidor` ao ligar e ao salvar o painel (etapa 6)
 - [ ] `commands/desbanir.js` ⏳
-- [ ] `commands/link.js` ⏳
+- [x] `commands/link.js` ✅ (`comandos/link.rs`)
 - [ ] `commands/painel.js` ⏳
 - [ ] `commands/ponte.js` ⏳
 - [ ] `commands/ponteGamemode.js` ⏳
@@ -82,17 +82,17 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Jobs (crons)
 
-- [ ] `jobs/Limparcontasduplicadas.js` ⏳
+- [x] `jobs/Limparcontasduplicadas.js` ✅ (`membros.rs`, 00:00)
 - [ ] `jobs/alertaGamemode.js` ⏳
 - [x] `jobs/autoFinalizador.js` ✅ (`auto_finalizador.rs`; Saúde do site e checagem de memória na etapa 9)
 - [ ] `jobs/avisoReivindicacao.js` ⏳
 - [ ] `jobs/backupBanco.js` ⏳
-- [ ] `jobs/nicknamePoller.js` ⏳
+- [x] `jobs/nicknamePoller.js` ✅ (`membros.rs`: reparo no início e volta a cada 5 min)
 - [x] `jobs/rankJobs.js` ✅ (`ranking_diario.rs`: ranking das 23:55 e arquivo do dia 1º)
 
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 
-- [ ] `services/bloqueioBot.js` ⏳
+- [ ] `services/bloqueioBot.js` 🟡 (`bloqueio.rs`: barra comandos, botões e formulários, e bloqueia quem tira o dono; a lista na tela vem com o painel da ponte)
 - [ ] `services/ponteSamp/aceite.js` ⏳
 - [ ] `services/ponteSamp/acessoAdmin.js` ⏳
 - [ ] `services/ponteSamp/alertasGm.js` ⏳
@@ -286,7 +286,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/smartCache.js` ⏳
 - [x] `utils/strikeWords.js` ✅ (`strikes.rs`)
 - [ ] `utils/testesObrigatorios.js` ⏳
-- [ ] `utils/userSyncAndNotify.js` 🟡 DM ao acusado; a troca de apelido vem com os eventos de membro
+- [x] `utils/userSyncAndNotify.js` ✅ DM ao acusado e troca de apelido (`membros.rs`)
 - [ ] `utils/usuariosIsentos.js` 🟡 leitura em `isentos.rs`; salvar vem com o painel (etapa 6)
 - [x] `utils/validacaoDenuncia.js` ✅ `validacao.rs`, conferido contra o Node em 62 textos (fixtures/vetores_validacao_denuncia.json)
 - [x] `utils/youtubeUtils.js` ✅ (`validacao.rs` e `mensagens.rs`)
