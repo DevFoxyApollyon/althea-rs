@@ -1,6 +1,7 @@
 //! Comandos de barra. Cada arquivo é a porta de um comando do bot em Node (`commands/`).
 
 pub mod denuncia;
+pub mod denuncia_envio;
 pub mod status;
 
 use crate::estado::{Dados, Erro};

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use althea_mongo::bson::{Document, doc};
+use althea_mongo::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
 use futures_util::TryStreamExt;
 use mongodb::{Client, Database};
 
@@ -87,6 +87,170 @@ impl Banco {
         self.principal.collection::<Document>("denuncias")
     }
 
+    fn mensagens_das_denuncias(&self) -> Option<mongodb::Collection<Document>> {
+        self.secundario
+            .as_ref()
+            .map(|b| b.collection::<Document>("denunciamensagems"))
+    }
+
+    /// Grava a conta do denunciante e tira a mesma conta de outros membros (envio da denúncia).
+    pub async fn salvar_conta_do_usuario(
+        &self,
+        guild_id: u64,
+        user_id: u64,
+        username: &str,
+        apelido: Option<&str>,
+        conta: &str,
+    ) -> mongodb::error::Result<()> {
+        let Some(usuarios) = self.usuarios() else {
+            return Ok(());
+        };
+        let guild = guild_id.to_string();
+        let user = user_id.to_string();
+        usuarios
+            .delete_many(doc! { "guildId": &guild, "conta": conta, "userId": { "$ne": &user } })
+            .await?;
+        usuarios
+            .update_one(
+                doc! { "guildId": &guild, "userId": &user },
+                doc! { "$set": {
+                    "username": username,
+                    "nickname": apelido.map_or(Bson::Null, |a| Bson::String(a.to_owned())),
+                    "conta": conta,
+                    "updatedAt": DateTime::now(),
+                } },
+            )
+            .upsert(true)
+            .await?;
+        Ok(())
+    }
+
+    /// O `ultimoThreadId` do Node: o mongoose descarta o campo (não está no schema), então
+    /// só a data muda (e o registro é criado se faltar).
+    pub async fn tocar_usuario(&self, guild_id: u64, user_id: u64) -> mongodb::error::Result<()> {
+        let Some(usuarios) = self.usuarios() else {
+            return Ok(());
+        };
+        usuarios
+            .update_one(
+                doc! { "guildId": guild_id.to_string(), "userId": user_id.to_string() },
+                doc! { "$set": { "updatedAt": DateTime::now() } },
+            )
+            .upsert(true)
+            .await?;
+        Ok(())
+    }
+
+    /// Membro do Discord com a conta do jogo (o mais recente).
+    pub async fn usuario_da_conta(
+        &self,
+        guild_id: u64,
+        conta: &str,
+    ) -> mongodb::error::Result<Option<u64>> {
+        let Some(usuarios) = self.usuarios() else {
+            return Ok(None);
+        };
+        let d = usuarios
+            .find_one(doc! { "guildId": guild_id.to_string(), "conta": conta })
+            .sort(doc! { "updatedAt": -1 })
+            .projection(doc! { "userId": 1 })
+            .await?;
+        Ok(d.and_then(|d| d.get_str("userId").ok().and_then(|u| u.parse().ok())))
+    }
+
+    /// Membro pelo ID do Discord ou pela conta (`notificarAcusadoPv`).
+    pub async fn usuario_por_id_ou_conta(
+        &self,
+        guild_id: u64,
+        id: &str,
+    ) -> mongodb::error::Result<Option<u64>> {
+        let Some(usuarios) = self.usuarios() else {
+            return Ok(None);
+        };
+        let d = usuarios
+            .find_one(doc! { "guildId": guild_id.to_string(), "$or": [ { "userId": id }, { "conta": id } ] })
+            .await?;
+        Ok(d.and_then(|d| d.get_str("userId").ok().and_then(|u| u.parse().ok())))
+    }
+
+    /// Grava a denúncia nova e devolve o `_id`.
+    pub async fn inserir_denuncia(&self, d: Document) -> mongodb::error::Result<ObjectId> {
+        let r = self.denuncias().insert_one(d).await?;
+        Ok(r.inserted_id.as_object_id().unwrap_or_default())
+    }
+
+    pub async fn salvar_espelhos(
+        &self,
+        id: ObjectId,
+        armazem: Option<u64>,
+        registro: Option<u64>,
+    ) -> mongodb::error::Result<()> {
+        let valor = |v: Option<u64>| v.map_or(Bson::Null, |t| Bson::String(t.to_string()));
+        self.denuncias()
+            .update_one(
+                doc! { "_id": id },
+                doc! { "$set": { "armazemThreadId": valor(armazem), "registroThreadId": valor(registro), "updatedAt": DateTime::now() } },
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Denúncias contra o mesmo acusado desde `desde` (alerta de denúncias em massa).
+    pub async fn denuncias_recentes_contra(
+        &self,
+        guild_id: u64,
+        acusado: &str,
+        desde: DateTime,
+    ) -> mongodb::error::Result<Vec<Document>> {
+        self.denuncias()
+            .find(doc! { "guildId": guild_id.to_string(), "acusado": acusado, "dataCriacao": { "$gte": desde } })
+            .projection(doc! { "guildId": 1, "channelId": 1, "messageId": 1, "dataCriacao": 1 })
+            .sort(doc! { "dataCriacao": -1 })
+            .await?
+            .try_collect()
+            .await
+    }
+
+    /// `registrarMensagens`: guarda as mensagens do tópico (upsert, idempotente).
+    pub async fn registrar_mensagens(
+        &self,
+        denuncia_id: ObjectId,
+        guild_id: u64,
+        thread_id: u64,
+        expira_em: DateTime,
+        mensagens: Vec<Document>,
+    ) -> mongodb::error::Result<()> {
+        let Some(colecao) = self.mensagens_das_denuncias() else {
+            return Ok(());
+        };
+        if mensagens.is_empty() {
+            return Ok(());
+        }
+        // Uma a uma: o bulkWrite do cliente exige MongoDB 8. Um erro não para as outras.
+        let mut primeiro_erro = None;
+        for mut m in mensagens {
+            let id = m.get_str("mensagemId").unwrap_or_default().to_owned();
+            m.insert("denunciaId", denuncia_id);
+            m.insert("guildId", guild_id.to_string());
+            m.insert("threadId", thread_id.to_string());
+            m.insert("expiraEm", expira_em);
+            if let Err(e) = colecao
+                .update_one(
+                    doc! { "threadId": thread_id.to_string(), "mensagemId": id },
+                    doc! { "$setOnInsert": m },
+                )
+                .upsert(true)
+                .await
+            {
+                primeiro_erro.get_or_insert(e);
+            }
+        }
+        if let Some(e) = primeiro_erro {
+            return Err(e);
+        }
+        Ok(())
+    }
+
     /// Conta do jogo salva para o membro (coleção `usuarios`).
     pub async fn conta_do_usuario(
         &self,
@@ -165,5 +329,106 @@ mod testes {
     fn escapa_como_o_node() {
         assert_eq!(escapar_regex("a.b*(1)"), "a\\.b\\*\\(1\\)");
         assert_eq!(escapar_regex("1921"), "1921");
+    }
+
+    /// Grava e lê no MongoDB de teste (`ALTHEA_MONGO_TESTE`); sem a variável, só avisa.
+    #[tokio::test]
+    async fn grava_usuario_denuncia_e_mensagens() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            eprintln!("ALTHEA_MONGO_TESTE não definida: teste do banco pulado");
+            return;
+        };
+        let base = uri.replace("/?", "/althea_bot_teste?");
+        let banco = Banco::conectar(&base, Some(&base)).await.expect("conecta");
+        let guild = 77_000_000_000_000_001_u64;
+        let _ = banco
+            .denuncias()
+            .delete_many(doc! { "guildId": guild.to_string() })
+            .await;
+        let usuarios = banco.usuarios().expect("secundário");
+        let _ = usuarios
+            .delete_many(doc! { "guildId": guild.to_string() })
+            .await;
+
+        // Outro membro com a mesma conta perde a conta.
+        usuarios
+            .insert_one(doc! { "guildId": guild.to_string(), "userId": "2", "conta": "1039" })
+            .await
+            .expect("insere");
+        banco
+            .salvar_conta_do_usuario(guild, 1, "foxy", Some("foxy 1039"), "1039")
+            .await
+            .expect("salva");
+        assert_eq!(
+            banco.usuario_da_conta(guild, "1039").await.expect("busca"),
+            Some(1)
+        );
+        assert_eq!(
+            banco
+                .usuario_por_id_ou_conta(guild, "1")
+                .await
+                .expect("busca"),
+            Some(1)
+        );
+        assert_eq!(
+            banco
+                .conta_do_usuario(guild, 1)
+                .await
+                .expect("busca")
+                .as_deref(),
+            Some("1039")
+        );
+
+        let id = banco
+            .inserir_denuncia(doc! { "guildId": guild.to_string(), "threadId": "44", "messageId": "55", "acusado": "20", "dataCriacao": DateTime::now(), "criadoPor": "1" })
+            .await
+            .expect("insere denúncia");
+        banco
+            .salvar_espelhos(id, Some(8), None)
+            .await
+            .expect("espelhos");
+        assert_eq!(
+            banco
+                .topico_da_denuncia(guild, None, 55)
+                .await
+                .expect("tópico"),
+            Some(44)
+        );
+        let desde = DateTime::from_millis(DateTime::now().timestamp_millis() - 60_000);
+        assert_eq!(
+            banco
+                .denuncias_recentes_contra(guild, "20", desde)
+                .await
+                .expect("recentes")
+                .len(),
+            1
+        );
+
+        let msg = doc! { "mensagemId": "900", "autorId": "1", "conteudo": "oi" };
+        for _ in 0..2 {
+            banco
+                .registrar_mensagens(id, guild, 44, DateTime::now(), vec![msg.clone()])
+                .await
+                .expect("registra");
+        }
+        let n = banco
+            .mensagens_das_denuncias()
+            .expect("coleção")
+            .count_documents(doc! { "threadId": "44", "mensagemId": "900" })
+            .await
+            .expect("conta");
+        assert_eq!(n, 1, "upsert não duplica");
+        let lista = banco
+            .consultar_denuncias(guild, &["20".to_owned()])
+            .await
+            .expect("consulta");
+        assert_eq!(lista.len(), 1);
+        let _ = banco
+            .denuncias()
+            .delete_many(doc! { "guildId": guild.to_string() })
+            .await;
+        let _ = usuarios
+            .delete_many(doc! { "guildId": guild.to_string() })
+            .await;
     }
 }

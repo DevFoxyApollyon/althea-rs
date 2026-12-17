@@ -2,15 +2,18 @@
 //! como o `index.js` do bot em Node. Ainda em migração: o que já foi portado está em
 //! MIGRACAO.md, na raiz do projeto.
 
+// O documento da denúncia tem muitos campos para o `doc!`.
+#![recursion_limit = "256"]
+
 mod banco;
 mod comandos;
 mod config;
+mod dm;
 mod estado;
-// Parte das regras (esperas, datas) só é usada no envio da denúncia, que vem na etapa 3b.
-#[allow(dead_code, reason = "usado na etapa 3b")]
+mod formulario;
 mod servidor;
-#[allow(dead_code, reason = "usado na etapa 3b")]
 mod util;
+mod validacao;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -115,6 +118,7 @@ async fn main() -> ExitCode {
         | serenity::GatewayIntents::GUILD_MODERATION;
     let mut cliente = match serenity::ClientBuilder::new(&bot.token, intents)
         .framework(framework)
+        .raw_event_handler(EventosCrus { dados })
         .await
     {
         Ok(c) => c,
@@ -230,6 +234,14 @@ async fn eventos(
                     tracing::warn!(%erro, botao = %c.data.custom_id, "botão da denúncia falhou");
                 }
             }
+            // Se um dia o serenity ler o formulário de denúncia, ele chega aqui: mesmo caminho.
+            if let serenity::Interaction::Modal(m) = interaction
+                && comandos::denuncia_envio::plataforma_do_formulario(&m.data.custom_id).is_some()
+                && let Ok(json) = serde_json::to_value(m)
+                && let Some(envio) = formulario::EnvioFormulario::do_json(&json)
+            {
+                comandos::denuncia_envio::tratar(ctx, dados, envio).await;
+            }
             if let serenity::Interaction::Modal(m) = interaction
                 && m.data.custom_id == comandos::denuncia::MODAL_CONSULTA
                 && let Err(erro) = comandos::denuncia::consulta(ctx, dados, m).await
@@ -256,6 +268,40 @@ async fn eventos(
         _ => {}
     }
     Ok(())
+}
+
+/// Eventos que o serenity não consegue ler (o formulário de denúncia com o campo de
+/// arquivos chega assim; ver `formulario.rs`).
+struct EventosCrus {
+    dados: &'static Dados,
+}
+
+#[serenity::async_trait]
+impl serenity::RawEventHandler for EventosCrus {
+    async fn raw_event(&self, ctx: serenity::Context, evento: serenity::Event) {
+        let serenity::Event::Unknown(desconhecido) = evento else {
+            return;
+        };
+        if desconhecido.kind != "INTERACTION_CREATE" {
+            return;
+        }
+        if let Some(envio) = formulario::EnvioFormulario::do_json(&desconhecido.value) {
+            tratar_formulario(&ctx, self.dados, envio).await;
+        }
+    }
+}
+
+async fn tratar_formulario(
+    ctx: &serenity::Context,
+    dados: &'static Dados,
+    envio: formulario::EnvioFormulario,
+) {
+    dados.contar_interacao();
+    if comandos::denuncia_envio::plataforma_do_formulario(&envio.custom_id).is_some() {
+        comandos::denuncia_envio::tratar(ctx, dados, envio).await;
+    } else {
+        tracing::debug!(formulario = %envio.custom_id, "formulário cru sem tratamento");
+    }
 }
 
 /// Ctrl+C ou SIGTERM (reinício da hospedagem).

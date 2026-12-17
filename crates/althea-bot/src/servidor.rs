@@ -207,16 +207,19 @@ impl ConfigServidor {
         self.minutos_entre_denuncias() * 60_000
     }
 
+    #[allow(dead_code, reason = "usado pelos jobs e botões da etapa 3c")]
     /// `minutosAvisoReivindicacao` dentro de 5..=120 (padrão 15).
     pub fn minutos_aviso_reivindicacao(&self) -> u64 {
         minutos_dentro(self.minutos_aviso_reivindicacao, 15, 5, 120)
     }
 
+    #[allow(dead_code, reason = "usado pelos jobs e botões da etapa 3c")]
     /// `minutosEntreReivindicacoes` dentro de 1..=60 (padrão 1).
     pub fn minutos_entre_reivindicacoes(&self) -> u64 {
         minutos_dentro(self.minutos_entre_reivindicacoes, 1, 1, 60)
     }
 
+    #[allow(dead_code, reason = "usado pelos jobs e botões da etapa 3c")]
     /// `minutosAnaliseAutomatica` dentro de 5..=240 (padrão 30).
     pub fn minutos_analise_automatica(&self) -> u64 {
         minutos_dentro(self.minutos_analise_automatica, 30, 5, 240)
@@ -230,6 +233,7 @@ impl ConfigServidor {
         }
     }
 
+    #[allow(dead_code, reason = "usado pelos jobs e botões da etapa 3c")]
     /// Com valor salvo, vale ele; sem, a lista `CLAIM_COOLDOWN_GUILD_IDS` do ambiente.
     pub fn espera_entre_reivindicacoes_ativa(&self, guild_id: u64) -> bool {
         if let Some(b) = self.espera_entre_reivindicacoes {

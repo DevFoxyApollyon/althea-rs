@@ -32,6 +32,11 @@ pub struct Dados {
     pub site_url: Option<String>,
     /// `SUPORTE_BOT_ID`.
     pub suporte_bot_id: Option<u64>,
+    /// Última denúncia enviada por membro (espera entre denúncias).
+    pub ultimas_denuncias: Mutex<HashMap<u64, Instant>>,
+    pub dms: crate::dm::PausaDeDms,
+    /// Cliente HTTP para fora do Discord (títulos do YouTube).
+    pub http: reqwest::Client,
 }
 
 #[derive(Default)]
@@ -108,6 +113,9 @@ impl Dados {
             auto_atualizar: Mutex::new(HashMap::new()),
             site_url,
             suporte_bot_id,
+            ultimas_denuncias: Mutex::new(HashMap::new()),
+            dms: crate::dm::PausaDeDms::default(),
+            http: reqwest::Client::new(),
         }
     }
 

@@ -102,10 +102,14 @@ dependencies = [
  "futures-util",
  "mongodb",
  "poise",
+ "regex",
+ "reqwest",
  "serde_json",
  "sysinfo",
  "tokio",
  "tracing",
+ "unicode-normalization",
+ "url",
 ]
 
 [[package]]

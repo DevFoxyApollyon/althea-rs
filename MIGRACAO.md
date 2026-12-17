@@ -20,7 +20,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 |---|---|---|
 | 1 | API da gamemode | ✅ contrato igual ao Node |
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
-| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a feita (`/denuncia`, mensagem do canal, botões PC/Mobile, consulta, entrar no tópico); falta 3b (envio do formulário, tópico, espelhos) e 3c (status, reivindicar, add player). Pronto quando: denúncia completa num servidor de teste |
+| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a e 3b feitas (`/denuncia`, mensagem do canal, formulário, envio completo, consulta, entrar no tópico); falta 3c (Reivindicar, Analisar, Aceitar, Recusar, Add Player, Finalizar, Abrir Ticket). Pronto quando: denúncia completa num servidor de teste |
 | 4 | Auto-finalizador e exportação HTML/ZIP | denúncia exporta e fecha |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
@@ -57,7 +57,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `Handlers/handlerStatusButton.js` ⏳
 - [ ] `Handlers/interactionEvents.js` ⏳
 - [ ] `Handlers/interactionHandler.js` ⏳
-- [ ] `Handlers/leiaAvisoHandler.js` ⏳
+- [x] `Handlers/leiaAvisoHandler.js` ✅ aviso no fim do canal (`denuncia_envio.rs`)
 - [ ] `Handlers/memberEvents.js` ⏳
 - [ ] `Handlers/messageDeleteHandler.js` ⏳
 - [ ] `Handlers/messageEvents.js` ⏳
@@ -68,8 +68,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `Handlers/statusDenuncia/mensagensStatus.js` ⏳
 - [ ] `Handlers/statusDenuncia/modalPunicao.js` ⏳
 - [ ] `Handlers/statusDenuncia/reivindicar.js` ⏳
-- [ ] `Handlers/ticketExterno.js` ⏳
-- [ ] `commands/denuncia.js` 🟡 `comandos/denuncia.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile (formulário com anexos), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta o envio do formulário (3b)
+- [ ] `Handlers/ticketExterno.js` 🟡 o botão "Abrir Ticket" aparece; o clique vem na 3c
+- [x] `commands/denuncia.js` ✅ `comandos/denuncia.rs` e `denuncia_envio.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile, formulário com anexos (lido cru, ver `formulario.rs`), envio completo (tópico privado ou público, espelhos, anexos, motivo crítico, denúncias em massa, DM ao acusado, aviso no fim do canal), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta só `liberarTopicosPrivadosNoServidor` ao ligar e ao salvar o painel (etapa 6)
 - [ ] `commands/desbanir.js` ⏳
 - [ ] `commands/link.js` ⏳
 - [ ] `commands/painel.js` ⏳
@@ -216,8 +216,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/ChavePush.js` ⏳
 - [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
 - [ ] `models/ConfigSite.js` ⏳
-- [ ] `models/Denuncia.js` ⏳
-- [ ] `models/DenunciaMensagem.js` ⏳
+- [ ] `models/Denuncia.js` 🟡 criação igual ao mongoose (padrões, +45 dias, createdAt). Os avisos ao site em tempo real (`eventosDenuncia`) vêm com o site (etapa 8)
+- [ ] `models/DenunciaMensagem.js` 🟡 registro das mensagens iniciais
 - [ ] `models/DenunciaStaff.js` ⏳
 - [ ] `models/GlobalConfig.js` ⏳
 - [ ] `models/InscricaoPush.js` ⏳
@@ -248,7 +248,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [ ] `utils/advancedMonitoring.js` ⏳
 - [ ] `utils/agendador.js` ⏳
-- [ ] `utils/alertaMotivoCritico.js` ⏳
+- [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
 - [ ] `utils/arquivosTemp.js` ⏳
 - [ ] `utils/atualizarStatus.js` ⏳
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
@@ -257,9 +257,9 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/commands.js` 🟡 prefixo `!` ligado; `!denuncia` feito, faltam `!rank`, `!painel`, `!status`
 - [x] `utils/configCache.js` ✅ `servidor.rs` (`CacheConfig`)
 - [x] `utils/dateUtils.js` ✅ `util.rs` (falta `getWeekDates`, vem com o rank)
-- [ ] `utils/denunciaMensagens.js` ⏳
+- [ ] `utils/denunciaMensagens.js` 🟡 `registrarMensagens` e `serializarMensagem`; editar e apagar vêm com os eventos de mensagem
 - [ ] `utils/denunciasTravadas.js` ⏳
-- [ ] `utils/dmSegura.js` ⏳
+- [x] `utils/dmSegura.js` ✅ `dm.rs`
 - [ ] `utils/env.js` ⏳
 - [ ] `utils/espelhos.js` ⏳
 - [x] `utils/esperas.js` ✅ `servidor.rs`
@@ -272,13 +272,13 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/logger.js` ⏳
 - [ ] `utils/memoria.js` ⏳
 - [x] `utils/nickUtils.js` ✅ `util.rs`
-- [ ] `utils/palavrasProibidas.js` ⏳
+- [ ] `utils/palavrasProibidas.js` 🟡 listas do formulário em `validacao.rs`; as do chat vêm com os strikes
 - [ ] `utils/permissoesDoBot.js` ⏳
 - [ ] `utils/persistencia.js` ⏳
 - [ ] `utils/primaryDb.js` ⏳
 - [ ] `utils/protecaoDoBot.js` ⏳
 - [ ] `utils/registroDeErros.js` ⏳
-- [ ] `utils/restricaoTopicos.js` ⏳
+- [ ] `utils/restricaoTopicos.js` 🟡 botão Entrar no tópico; a restrição de quem fala vem com os eventos de mensagem (lê do banco)
 - [ ] `utils/retencaoDados.js` ⏳
 - [ ] `utils/saudeBanco.js` ⏳
 - [ ] `utils/secondaryDb.js` ⏳
@@ -286,10 +286,10 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/smartCache.js` ⏳
 - [ ] `utils/strikeWords.js` ⏳
 - [ ] `utils/testesObrigatorios.js` ⏳
-- [ ] `utils/userSyncAndNotify.js` ⏳
+- [ ] `utils/userSyncAndNotify.js` 🟡 DM ao acusado; a troca de apelido vem com os eventos de membro
 - [ ] `utils/usuariosIsentos.js` ⏳
-- [ ] `utils/validacaoDenuncia.js` ⏳
-- [ ] `utils/youtubeUtils.js` ⏳
+- [x] `utils/validacaoDenuncia.js` ✅ `validacao.rs`, conferido contra o Node em 62 textos (fixtures/vetores_validacao_denuncia.json)
+- [ ] `utils/youtubeUtils.js` 🟡 links, ID e título (vídeo HL); a remoção de vídeo no tópico vem com os eventos de mensagem
 - [ ] `utils/zip.js` ⏳
 
 ### Scripts
