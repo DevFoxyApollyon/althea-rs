@@ -8,6 +8,12 @@ pub struct ConfigBot {
     pub token: String,
     /// `MONGODB_URI`: banco principal (denúncias, configurações, staff).
     pub uri_principal: String,
+    /// `SECONDARY_DB_URI`: banco secundário (usuários, site, ponte).
+    pub uri_secundaria: Option<String>,
+    /// `SUPORTE_BOT_ID`: conta que pode usar `/denuncia` sem o cargo de responsável.
+    pub suporte_bot_id: Option<u64>,
+    /// `SITE_URL`, só quando é `https://` (o endereço local de testes não é divulgado).
+    pub site_url: Option<String>,
     /// `GUILD_ID`: servidor onde os comandos são registrados (vazio: globais).
     pub guild_id: Option<u64>,
     /// `ALTHEA_REGISTRAR_COMANDOS=1`: registra os comandos de barra ao ligar. Desligado por
@@ -37,6 +43,12 @@ impl fmt::Debug for ConfigBot {
         f.debug_struct("ConfigBot")
             .field("token", &"***")
             .field("uri_principal", &"***")
+            .field(
+                "uri_secundaria",
+                &self.uri_secundaria.as_ref().map(|_| "***"),
+            )
+            .field("suporte_bot_id", &self.suporte_bot_id)
+            .field("site_url", &self.site_url)
             .field("guild_id", &self.guild_id)
             .field("registrar_comandos", &self.registrar_comandos)
             .finish()
@@ -61,9 +73,15 @@ impl ConfigBot {
             Some(v) => Some(v.parse().map_err(|_| ErroConfig::Invalida("GUILD_ID"))?),
             None => None,
         };
+        let site_url = valor("SITE_URL")
+            .map(|v| v.trim_end_matches('/').to_owned())
+            .filter(|v| v.starts_with("https://"));
         Ok(Self {
             token,
             uri_principal,
+            uri_secundaria: valor("SECONDARY_DB_URI"),
+            suporte_bot_id: valor("SUPORTE_BOT_ID").and_then(|v| v.parse().ok()),
+            site_url,
             guild_id,
             registrar_comandos: valor("ALTHEA_REGISTRAR_COMANDOS").as_deref() == Some("1"),
         })
@@ -116,6 +134,20 @@ mod testes {
         ]))
         .expect("config");
         assert!(c.registrar_comandos);
+        let c = ConfigBot::de(ler(&[
+            ("DISCORD_TOKEN", "t"),
+            ("MONGODB_URI", "m"),
+            ("SITE_URL", "https://site.com//"),
+        ]))
+        .expect("config");
+        assert_eq!(c.site_url.as_deref(), Some("https://site.com"));
+        let c = ConfigBot::de(ler(&[
+            ("DISCORD_TOKEN", "t"),
+            ("MONGODB_URI", "m"),
+            ("SITE_URL", "http://localhost:3000"),
+        ]))
+        .expect("config");
+        assert_eq!(c.site_url, None);
         assert_eq!(
             ConfigBot::de(ler(&[
                 ("DISCORD_TOKEN", "t"),

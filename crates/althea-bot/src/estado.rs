@@ -28,6 +28,10 @@ pub struct Dados {
     pub interacoes: AtomicU64,
     /// Mensagens do /status com atualização automática ligada (id da mensagem → tarefa).
     pub auto_atualizar: Mutex<HashMap<u64, AbortHandle>>,
+    /// `SITE_URL` público (https), sem barra no fim.
+    pub site_url: Option<String>,
+    /// `SUPORTE_BOT_ID`.
+    pub suporte_bot_id: Option<u64>,
 }
 
 #[derive(Default)]
@@ -91,7 +95,7 @@ pub struct Maquina {
 }
 
 impl Dados {
-    pub fn new(banco: Banco) -> Self {
+    pub fn new(banco: Banco, site_url: Option<String>, suporte_bot_id: Option<u64>) -> Self {
         let mut sistema = System::new_with_specifics(RefreshKind::nothing());
         sistema.refresh_cpu_all();
         Self {
@@ -102,6 +106,8 @@ impl Dados {
             comandos: AtomicU64::new(0),
             interacoes: AtomicU64::new(0),
             auto_atualizar: Mutex::new(HashMap::new()),
+            site_url,
+            suporte_bot_id,
         }
     }
 

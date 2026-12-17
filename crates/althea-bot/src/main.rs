@@ -6,6 +6,11 @@ mod banco;
 mod comandos;
 mod config;
 mod estado;
+// Parte das regras (esperas, datas) só é usada no envio da denúncia, que vem na etapa 3b.
+#[allow(dead_code, reason = "usado na etapa 3b")]
+mod servidor;
+#[allow(dead_code, reason = "usado na etapa 3b")]
+mod util;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -38,14 +43,14 @@ async fn main() -> ExitCode {
         }
     };
 
-    let banco = match Banco::conectar(&bot.uri_principal).await {
+    let banco = match Banco::conectar(&bot.uri_principal, bot.uri_secundaria.as_deref()).await {
         Ok(b) => b,
         Err(erro) => {
-            tracing::error!(%erro, "banco principal fora do ar");
+            tracing::error!(%erro, "banco fora do ar");
             return ExitCode::FAILURE;
         }
     };
-    tracing::info!("banco principal conectado");
+    tracing::info!(secundario = bot.uri_secundaria.is_some(), "banco conectado");
 
     let gm = match althea_api::montar_gm(&api.ponte).await {
         Ok(g) => g,
@@ -69,12 +74,21 @@ async fn main() -> ExitCode {
     tracing::info!(endereco = %api.endereco, "site e API no ar");
     let servidor = axum::serve(ouvinte, app_com_site(gm, site.as_deref()));
 
-    let dados: &'static Dados = Box::leak(Box::new(Dados::new(banco)));
+    let dados: &'static Dados = Box::leak(Box::new(Dados::new(
+        banco,
+        bot.site_url.clone(),
+        bot.suporte_bot_id,
+    )));
     let registrar = bot.registrar_comandos;
     let guild = bot.guild_id;
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: comandos::todos(),
+            // Os comandos com "!" do Node (utils/commands.js).
+            prefix_options: poise::PrefixFrameworkOptions {
+                prefix: Some("!".into()),
+                ..Default::default()
+            },
             pre_command: |ctx| {
                 Box::pin(async move {
                     ctx.data().contar_comando();
@@ -208,6 +222,21 @@ async fn eventos(
         }
         serenity::FullEvent::InteractionCreate { interaction } => {
             dados.contar_interacao();
+            if let serenity::Interaction::Component(c) = interaction
+                && comandos::denuncia::e_botao(&c.data.custom_id)
+            {
+                if let Err(erro) = comandos::denuncia::botao(ctx, dados, c).await {
+                    dados.metricas().erro(Instant::now());
+                    tracing::warn!(%erro, botao = %c.data.custom_id, "botão da denúncia falhou");
+                }
+            }
+            if let serenity::Interaction::Modal(m) = interaction
+                && m.data.custom_id == comandos::denuncia::MODAL_CONSULTA
+                && let Err(erro) = comandos::denuncia::consulta(ctx, dados, m).await
+            {
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, "consulta de denúncias falhou");
+            }
             if let serenity::Interaction::Component(c) = interaction
                 && comandos::status::BOTOES.contains(&c.data.custom_id.as_str())
             {

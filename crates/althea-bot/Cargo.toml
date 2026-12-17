@@ -16,8 +16,10 @@ axum.workspace = true
 althea-api = { version = "0.1.0", path = "../althea-api" }
 althea-mongo = { version = "0.1.0", path = "../althea-mongo" }
 dotenvy = "0.15.7"
+futures-util = "0.3.34"
 mongodb = "3.6.0"
 poise = "0.7.1"
+serde_json.workspace = true
 sysinfo = "0.36.1"
 tokio.workspace = true
 tracing.workspace = true

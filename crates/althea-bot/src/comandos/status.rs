@@ -308,7 +308,7 @@ async fn alertar(ctx: &Context, dados: &Dados, guild_id: u64, p: &Painel) {
     let Ok(Some(config)) = dados.banco.config_do_servidor(guild_id).await else {
         return;
     };
-    let Some(canal) = config.canal_log else {
+    let Some(canal) = config.canais.log else {
         return;
     };
     let ram_pct = p.maquina.ram_mb / MAX_RAM_MB * 100.0;
@@ -341,7 +341,7 @@ async fn alertar(ctx: &Context, dados: &Dados, guild_id: u64, p: &Painel) {
             .description(alertas.join("\n"))
             .timestamp(Timestamp::now()),
     );
-    if let Some(cargo) = config.cargo_responsavel {
+    if let Some(cargo) = config.cargos.responsavel_admin {
         msg = msg.content(format!("<@&{cargo}>"));
     }
     let _ = ChannelId::new(canal).send_message(ctx, msg).await;

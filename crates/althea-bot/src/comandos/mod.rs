@@ -1,10 +1,11 @@
 //! Comandos de barra. Cada arquivo é a porta de um comando do bot em Node (`commands/`).
 
+pub mod denuncia;
 pub mod status;
 
 use crate::estado::{Dados, Erro};
 
 /// Todos os comandos já portados, na ordem do `commands/slash.js` do Node.
 pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
-    vec![status::status()]
+    vec![status::status(), denuncia::denuncia()]
 }

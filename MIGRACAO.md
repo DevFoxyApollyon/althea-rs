@@ -20,7 +20,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 |---|---|---|
 | 1 | API da gamemode | ✅ contrato igual ao Node |
 | 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
-| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | denúncia completa num servidor de teste |
+| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a feita (`/denuncia`, mensagem do canal, botões PC/Mobile, consulta, entrar no tópico); falta 3b (envio do formulário, tópico, espelhos) e 3c (status, reivindicar, add player). Pronto quando: denúncia completa num servidor de teste |
 | 4 | Auto-finalizador e exportação HTML/ZIP | denúncia exporta e fecha |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | |
@@ -69,7 +69,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `Handlers/statusDenuncia/modalPunicao.js` ⏳
 - [ ] `Handlers/statusDenuncia/reivindicar.js` ⏳
 - [ ] `Handlers/ticketExterno.js` ⏳
-- [ ] `commands/denuncia.js` ⏳
+- [ ] `commands/denuncia.js` 🟡 `comandos/denuncia.rs`: `/denuncia` e `!denuncia`, mensagem do canal, botões PC/Mobile (formulário com anexos), Minhas Denúncias, consulta por ID, Entrar no tópico. Falta o envio do formulário (3b)
 - [ ] `commands/desbanir.js` ⏳
 - [ ] `commands/link.js` ⏳
 - [ ] `commands/painel.js` ⏳
@@ -214,7 +214,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/ChatSala.js` ⏳
 - [ ] `models/ChatSinalizacao.js` ⏳
 - [ ] `models/ChavePush.js` ⏳
-- [ ] `models/Config.js` ⏳
+- [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
 - [ ] `models/ConfigSite.js` ⏳
 - [ ] `models/Denuncia.js` ⏳
 - [ ] `models/DenunciaMensagem.js` ⏳
@@ -242,7 +242,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/Sugestao.js` ⏳
 - [ ] `models/TesteResposta.js` ⏳
 - [ ] `models/TesteStaff.js` ⏳
-- [ ] `models/Usuario.js` ⏳
+- [ ] `models/Usuario.js` 🟡 leitura da conta em `banco.rs`
 
 ### Utilitários
 
@@ -254,15 +254,15 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/avisoPendentesAnteriores.js` ⏳
 - [ ] `utils/avisoResposta.js` ⏳
 - [ ] `utils/batimento.js` ⏳
-- [ ] `utils/commands.js` ⏳
-- [ ] `utils/configCache.js` ⏳
-- [ ] `utils/dateUtils.js` ⏳
+- [ ] `utils/commands.js` 🟡 prefixo `!` ligado; `!denuncia` feito, faltam `!rank`, `!painel`, `!status`
+- [x] `utils/configCache.js` ✅ `servidor.rs` (`CacheConfig`)
+- [x] `utils/dateUtils.js` ✅ `util.rs` (falta `getWeekDates`, vem com o rank)
 - [ ] `utils/denunciaMensagens.js` ⏳
 - [ ] `utils/denunciasTravadas.js` ⏳
 - [ ] `utils/dmSegura.js` ⏳
 - [ ] `utils/env.js` ⏳
 - [ ] `utils/espelhos.js` ⏳
-- [ ] `utils/esperas.js` ⏳
+- [x] `utils/esperas.js` ✅ `servidor.rs`
 - [ ] `utils/eventosDenuncia.js` ⏳
 - [ ] `utils/exportUtils.js` ⏳
 - [ ] `utils/feedback.js` ⏳
@@ -271,7 +271,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `utils/htmlFinalizador.js` ⏳
 - [ ] `utils/logger.js` ⏳
 - [ ] `utils/memoria.js` ⏳
-- [ ] `utils/nickUtils.js` ⏳
+- [x] `utils/nickUtils.js` ✅ `util.rs`
 - [ ] `utils/palavrasProibidas.js` ⏳
 - [ ] `utils/permissoesDoBot.js` ⏳
 - [ ] `utils/persistencia.js` ⏳
