@@ -1,0 +1,15 @@
+[package]
+name = "althea-ponte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+althea-gm-protocolo = { version = "0.1.0", path = "../althea-gm-protocolo" }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

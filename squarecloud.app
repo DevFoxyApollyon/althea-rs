@@ -1,0 +1,9 @@
+DISPLAY_NAME=Althea API (Rust)
+DESCRIPTION=API da gamemode em Rust (ALTHEA 2.0)
+RUNTIME=rust
+MAIN=crates/althea-api/src/main.rs
+START=cargo run --release --locked -p althea-api
+MEMORY=1024
+VERSION=recommended
+SUBDOMAIN=althea-api-rs
+AUTORESTART=true

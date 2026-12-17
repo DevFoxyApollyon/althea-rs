@@ -1,0 +1,44 @@
+# ALTHEA 2.0: backend em Rust (docs/ALTHEA_2.0_FASE2_PLANO.md, mapa em MAPA.md).
+# Convive com o bot em Node (pasta irmã ../althea) até cada parte ser trocada.
+# Só entram aqui as crates que já têm código; as planejadas têm só README (ver MAPA.md).
+[workspace]
+resolver = "3"
+members = [
+    "crates/althea-api",
+    "crates/althea-cifra",
+    "crates/althea-gm-protocolo",
+    "crates/althea-mongo",
+    "crates/althea-ponte",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+axum = "0.8.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "net"] }
+tower-http = { version = "0.7.1", features = ["trace", "limit", "timeout"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+# Só nos testes.
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

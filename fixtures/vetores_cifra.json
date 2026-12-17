@@ -1,0 +1,7 @@
+{
+  "descricao": "AES-256-GCM dos segredos da ponte: o Node abre o que o Rust cifrou e o Rust abre o que o Node cifrou. Chave e segredo só de teste.",
+  "chave": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "segredo": "a3f1c9e2b7d84f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718",
+  "cifradoNode": {"iv":"DEMYs6Fq1yMzjC3d","tag":"2k217RLcYaJKUlZquLvmeg==","dados":"Yt+mzt52id0rQzJe19ouNvOa38rOsL6GJzGwML1XTjxWTmgedBfE0h7EoOtYBQQ5DAEMrXF4AkdNpTtLicEpbQ=="},
+  "cifradoRust": {"iv":"S7alqpL77dO0h6QJ","tag":"TRsljtiNwA7vmQ2NXj0WVA==","dados":"vjRnyzhi3rFXwmTOlg13mD+8armPKAzb8Nbh6Qr4wDe2lTj1vZLSdJOPJDknQFqx0cfe2MHzS0rXW9nMfEHj1A=="}
+}

@@ -1,0 +1,30 @@
+# Formatação, clippy e testes do ALTHEA 2.0.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # MongoDB de verdade para os testes do althea-mongo e da althea-api
+    # (sem ele, esses testes só avisam e passam).
+    services:
+      mongo:
+        image: mongo:8
+        ports: ['27017:27017']
+    env:
+      CARGO_TERM_COLOR: always
+      ALTHEA_MONGO_TESTE: mongodb://127.0.0.1:27017/?directConnection=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
