@@ -33,6 +33,9 @@ uuid = { version = "1.26.1", features = ["v4"] }
 zip = { version = "7.3.0", default-features = false, features = ["deflate"] }
 scrypt = { version = "0.12.0", default-features = false }
 rand = "0.10.5"
+althea-cifra = { version = "0.1.0", path = "../althea-cifra" }
+hex = "0.4.3"
+sha2 = "0.11.0"
 
 [lints]
 workspace = true

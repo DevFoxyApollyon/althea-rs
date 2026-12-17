@@ -96,12 +96,14 @@ name = "althea-bot"
 version = "0.1.0"
 dependencies = [
  "althea-api",
+ "althea-cifra",
  "althea-mongo",
  "althea-ponte",
  "axum",
  "dotenvy",
  "fancy-regex",
  "futures-util",
+ "hex",
  "mongodb",
  "poise",
  "rand 0.10.5",
@@ -109,6 +111,7 @@ dependencies = [
  "reqwest",
  "scrypt",
  "serde_json",
+ "sha2 0.11.0",
  "sysinfo",
  "tokio",
  "tracing",

@@ -7,6 +7,7 @@ pub mod botoes;
 pub mod desbanir;
 pub mod editar;
 pub mod eventos;
+pub mod gestao;
 pub mod gm;
 pub mod incertos;
 pub mod organizacao;

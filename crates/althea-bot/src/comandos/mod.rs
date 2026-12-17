@@ -25,6 +25,9 @@ pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
         provastaff::tempban(),
         link::link(),
         crate::ponte::desbanir::desbanir_slash(),
+        crate::ponte::gestao::ativar(),
+        crate::ponte::gestao::ponte(),
+        crate::ponte::gestao::ponte_codigo(),
         painel::painel(),
         painel::painel_prefixo(),
     ]
