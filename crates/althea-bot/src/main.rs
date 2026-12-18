@@ -335,6 +335,16 @@ async fn eventos(
             site::acesso::renovar(user.id.get());
             membros::saiu(ctx, dados, *guild_id, user.id, false).await;
         }
+        // Tópico apagado: a denúncia sai da fila (`registrarEventoDeTopicoApagado`).
+        serenity::FullEvent::ThreadDelete { thread, .. } => {
+            site::painel_bot::marcar_topico_apagado(
+                dados,
+                &thread.guild_id.to_string(),
+                &thread.id.to_string(),
+                "Discord",
+            )
+            .await;
+        }
         serenity::FullEvent::Message { new_message } => {
             mensagens::criada(ctx, dados, new_message).await;
         }

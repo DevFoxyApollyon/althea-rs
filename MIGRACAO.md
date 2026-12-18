@@ -139,7 +139,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/rotas/identificacao.js` ✅ (`site/denuncias.rs`)
 - [x] `site/rotas/jogadores.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/motivosPonte.js` ✅ (`site/extras.rs`)
-- [ ] `site/rotas/painelBot.js` ⏳
+- [x] `site/rotas/painelBot.js` ✅ (`site/painel_bot.rs`)
 - [x] `site/rotas/rascunho.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/staff.js` ✅ (`site/staff.rs`)
 - [x] `site/rotas/sugestoes.js` ✅ (`site/extras.rs`)
@@ -258,7 +258,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/configCache.js` ✅ `servidor.rs` (`CacheConfig`)
 - [x] `utils/dateUtils.js` ✅ `util.rs` (falta `getWeekDates`, vem com o rank)
 - [x] `utils/denunciaMensagens.js` ✅ (`banco.rs` e `mensagens.rs`)
-- [ ] `utils/denunciasTravadas.js` ⏳
+- [x] `utils/denunciasTravadas.js` ✅ (`site/painel_bot.rs; o evento de tópico apagado, que faltava no Rust, agora marca a denúncia`)
 - [x] `utils/dmSegura.js` ✅ `dm.rs`
 - [ ] `utils/env.js` ⏳
 - [ ] `utils/espelhos.js` 🟡 `fecharEspelhos` e a limpeza de hora em hora (`espelhos.rs`) ✅; o resumo para o site vem com o site (etapa 8)
@@ -267,13 +267,13 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/exportUtils.js` ✅
 - [x] `utils/feedback.js` ✅ (`comandos/denuncia_extras.rs`)
 - [ ] `utils/garantirDependencias.js` ⏳
-- [ ] `utils/historicoPainel.js` 🟡 `registrarAlteracao` e `diferencas` no `painel.rs`; `ultimasAlteracoes` vem com o site
+- [x] `utils/historicoPainel.js` ✅ (`comandos/painel.rs`; `ultimasAlteracoes` em `site/painel_bot.rs`)
 - [x] `utils/htmlFinalizador.js` ✅ (usa o mesmo HTML do botão Finalizar)
 - [ ] `utils/logger.js` ⏳
 - [ ] `utils/memoria.js` ⏳
 - [x] `utils/nickUtils.js` ✅ `util.rs`
 - [x] `utils/palavrasProibidas.js` ✅ listas do formulário em `validacao.rs` e do chat em `strikes.rs`
-- [ ] `utils/permissoesDoBot.js` ⏳
+- [x] `utils/permissoesDoBot.js` ✅ (`site/painel_bot.rs`)
 - [ ] `utils/persistencia.js` ⏳
 - [ ] `utils/primaryDb.js` ⏳
 - [ ] `utils/protecaoDoBot.js` ⏳

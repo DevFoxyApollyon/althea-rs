@@ -977,6 +977,18 @@ async fn registrar_alteracao(
     antes: &Document,
     depois: &Document,
 ) {
+    registrar_alteracao_via(dados, guild, por, "discord", antes, depois).await;
+}
+
+/// `registrarAlteracao` com a origem (Discord ou site).
+pub(crate) async fn registrar_alteracao_via(
+    dados: &Dados,
+    guild: GuildId,
+    por: &str,
+    via: &str,
+    antes: &Document,
+    depois: &Document,
+) {
     let mudancas = diferencas(antes, depois);
     if mudancas.is_empty() {
         return;
@@ -994,7 +1006,7 @@ async fn registrar_alteracao(
         .insert_one(doc! {
             "guildId": guild.to_string(),
             "por": crate::motivos::cortar(por, 100),
-            "via": "discord",
+            "via": via,
             "em": agora,
             "mudancas": lista,
             "dataRetencaoAte": DateTime::from_millis(validade),
