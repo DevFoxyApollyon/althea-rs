@@ -11,8 +11,10 @@ pub mod categorias;
 pub mod comum;
 pub mod denuncias;
 pub mod eventos;
+pub mod extras;
 pub mod interacao;
 pub mod protecao;
+pub mod push;
 pub mod sessao;
 pub mod sessoes;
 pub mod staff;
@@ -98,7 +100,6 @@ pub struct Site {
     pub config: Option<ConfigSite>,
     pub dados: &'static Dados,
     pub cache: Arc<serenity::Cache>,
-    #[allow(dead_code, reason = "usado pelas rotas das próximas partes da etapa 8")]
     pub http: Arc<serenity::Http>,
     pub protecao: Arc<Protecao>,
     pub sessoes: sessoes::Sessoes,
@@ -204,6 +205,7 @@ pub fn iniciar(site: &SiteEstado) {
     let s = Arc::clone(site);
     tokio::spawn(async move { s.sessoes.carregar(s.dados).await });
     eventos::iniciar(site.dados);
+    push::iniciar(site.dados);
     let p = Arc::clone(&site.protecao);
     tokio::spawn(async move {
         let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(5 * 60));
@@ -720,10 +722,12 @@ async fn retorno(
             .to_owned(),
         sid,
     };
-    let dados_bot = site.dados;
+    let site_login = site.clone();
     tokio::spawn(async move {
         // O aviso de IP novo aos responsáveis vai pelas notificações do navegador (push).
-        let _ip_novo = sessoes::registrar_login(dados_bot, &login).await;
+        if sessoes::registrar_login(site_login.dados, &login).await {
+            sessoes::avisar_ip_novo(&site_login, &login).await;
+        }
     });
     let destino = if guardado
         .as_ref()
@@ -896,6 +900,7 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
             .merge(sessoes::rotas())
             .merge(denuncias::rotas())
             .merge(staff::rotas())
+            .merge(extras::rotas())
             .fallback(api_nao_encontrada)
             .layer(middleware::from_fn_with_state(
                 Arc::clone(&site),

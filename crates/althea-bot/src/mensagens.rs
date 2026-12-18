@@ -654,7 +654,7 @@ async fn config_ou_vazia(dados: &Dados, guild: GuildId) -> ConfigServidor {
 
 /// Mensagem no tópico de uma denúncia: guarda, avisa e copia para os espelhos;
 /// no tópico público, copia para o privado.
-async fn no_topico(ctx: &Context, dados: &Dados, m: &Message, guild: GuildId) {
+async fn no_topico(ctx: &Context, dados: &'static Dados, m: &Message, guild: GuildId) {
     let achada = dados
         .banco
         .denuncias()
@@ -700,6 +700,13 @@ async fn no_topico(ctx: &Context, dados: &Dados, m: &Message, guild: GuildId) {
         }
     }
     avisar_acusados(ctx, dados, &d, m).await;
+    // Quem ativou as notificações do site recebe o aviso no navegador.
+    if let Some(autor) = autor_real(m.author.bot, m.author.id.get(), &m.content) {
+        let (d, autor) = (d.clone(), autor.to_string());
+        tokio::spawn(async move {
+            crate::site::push::notificar_mensagem(dados, &d, &autor).await;
+        });
+    }
     for espelho in [id(&d, "armazemThreadId"), id(&d, "registroThreadId")]
         .into_iter()
         .flatten()
@@ -788,7 +795,7 @@ async fn recusa_por_mensagem(
 }
 
 /// `messageCreate`.
-pub async fn criada(ctx: &Context, dados: &Dados, m: &Message) {
+pub async fn criada(ctx: &Context, dados: &'static Dados, m: &Message) {
     let Some(guild) = m.guild_id else { return };
     let config = config_ou_vazia(dados, guild).await;
     let info = canal(ctx, m.channel_id).await;

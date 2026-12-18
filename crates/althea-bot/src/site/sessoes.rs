@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use super::sessao::DURACAO_SESSAO_MS;
 use super::{CorpoJson, ErroHttp, Sid, SiteEstado, Usuario, data_iso};
 use crate::estado::Dados;
+use poise::serenity_prelude as serenity;
 
 const ATUALIZAR_USO_A_CADA_MS: i64 = 10 * 60 * 1000;
 
@@ -207,6 +208,47 @@ pub async fn registrar_login(dados: &Dados, l: &Login) -> bool {
         tracing::warn!("[Sessões] Não foi possível registrar o login: {erro}");
         false
     })
+}
+
+/// Alguém da staff entrou de um IP novo: avisa os responsáveis de cada servidor.
+pub async fn avisar_ip_novo(site: &super::Site, l: &Login) {
+    let Ok(uid) = l.usuario_id.parse::<u64>() else {
+        return;
+    };
+    for a in super::acesso::servidores_do_usuario(site, uid).await.iter() {
+        if !a.papeis.staff {
+            continue;
+        }
+        let gid = serenity::GuildId::new(a.guild_id);
+        let Some(cargo) = a.config.cargos.responsavel_admin.filter(|c| *c != 0) else {
+            continue;
+        };
+        let (nome_guild, responsaveis): (String, Vec<String>) = match site.cache.guild(gid) {
+            Some(g) => (
+                g.name.clone(),
+                g.members
+                    .values()
+                    .filter(|m| m.roles.iter().any(|r| r.get() == cargo) && m.user.id.get() != uid)
+                    .map(|m| m.user.id.to_string())
+                    .collect(),
+            ),
+            None => continue,
+        };
+        let quem = if l.nome.is_empty() {
+            "Alguém da staff"
+        } else {
+            l.nome.as_str()
+        };
+        super::push::enviar_push(
+            site.dados,
+            &responsaveis,
+            "Login de um IP novo",
+            &format!("{quem} entrou no site de um IP que nunca tinha usado ({nome_guild})."),
+            "/#/logins",
+            &format!("login-{}", l.usuario_id),
+        )
+        .await;
+    }
 }
 
 async fn listar(

@@ -426,6 +426,12 @@ pub async fn obter_tabela(banco: &Banco) -> mongodb::error::Result<Vec<Item>> {
     Ok(tabela_das_regras(&regras_globais(banco).await?))
 }
 
+/// `obterTabela` com `propria`: se a tabela salva existe (não é a padrão).
+pub async fn obter_tabela_e_propria(banco: &Banco) -> mongodb::error::Result<(Vec<Item>, bool)> {
+    let regras = regras_globais(banco).await?;
+    Ok((tabela_das_regras(&regras), !regras.is_empty()))
+}
+
 /// Um motivo como chega para salvar (do Discord ou do site).
 #[derive(Debug, Clone, Default)]
 pub struct Entrada {

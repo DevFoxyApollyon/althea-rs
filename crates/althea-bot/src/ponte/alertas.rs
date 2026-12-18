@@ -366,9 +366,33 @@ async fn conferir_pausas(ctx: &Context, dados: &Dados, agora: i64) {
                     ),
                 )
                 .await;
-                // A notificação do navegador para o dono vem com o site (etapa 8).
+                notificar_dono(
+                    dados,
+                    "Gamemode pausada",
+                    &format!("{nome} está pausada há {min} min."),
+                )
+                .await;
             }
         }
+    }
+}
+
+/// `notificarDono`: notificação do navegador para o `OWNER_DISCORD_ID`.
+async fn notificar_dono(dados: &Dados, titulo: &str, corpo: &str) {
+    let dono = std::env::var("OWNER_DISCORD_ID")
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if !dono.is_empty() {
+        crate::site::push::enviar_push(
+            dados,
+            &[dono],
+            titulo,
+            corpo,
+            "/admin#controle",
+            "gamemode-offline",
+        )
+        .await;
     }
 }
 
@@ -507,7 +531,12 @@ async fn conferir_gamemodes(ctx: &Context, dados: &Dados, agora: i64, inicio_do_
                 ),
             )
             .await;
-            // A notificação do navegador para o dono vem com o site (etapa 8).
+            notificar_dono(
+                dados,
+                "Gamemode sem conectar",
+                &format!("{nome} não busca pedidos há {} min.", minutos(parada)),
+            )
+            .await;
         } else if parada < OFFLINE_MS
             && let Some(alerta) = alerta
         {
@@ -531,6 +560,12 @@ async fn conferir_gamemodes(ctx: &Context, dados: &Dados, agora: i64, inicio_do_
                 dados,
                 &guild,
                 embed(0x2E_CC_71, "✅ Gamemode conectada de novo", &texto, None),
+            )
+            .await;
+            notificar_dono(
+                dados,
+                "Gamemode conectada de novo",
+                &format!("{nome} voltou a buscar pedidos."),
             )
             .await;
         }

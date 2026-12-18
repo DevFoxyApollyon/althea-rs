@@ -128,21 +128,21 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `site/previa.js` ⏳
 - [ ] `site/previaAdmin.js` ⏳
 - [x] `site/protecao.js` ✅ (`site/protecao.rs`)
-- [ ] `site/push.js` ⏳
+- [x] `site/push.js` ✅ (`site/push.rs, Web Push com as mesmas chaves VAPID; cifra conferida com o exemplo da RFC 8291`)
 - [ ] `site/rotas.js` 🟡 (`site/mod.rs`: guarda da `/api` e 404); faltam as rotas de cada assunto e `garantirConfigDoSite`
-- [ ] `site/rotas/avisos.js` ⏳
+- [x] `site/rotas/avisos.js` ✅ (`site/extras.rs`)
 - [ ] `site/rotas/chat.js` ⏳
 - [ ] `site/rotas/chatSala.js` ⏳
 - [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
 - [x] `site/rotas/denuncias.js` ✅ (`site/denuncias.rs`, com o tempo real por SSE)
 - [ ] `site/rotas/gestao.js` ⏳
 - [x] `site/rotas/identificacao.js` ✅ (`site/denuncias.rs`)
-- [ ] `site/rotas/jogadores.js` ⏳
-- [ ] `site/rotas/motivosPonte.js` ⏳
+- [x] `site/rotas/jogadores.js` ✅ (`site/extras.rs`)
+- [x] `site/rotas/motivosPonte.js` ✅ (`site/extras.rs`)
 - [ ] `site/rotas/painelBot.js` ⏳
-- [ ] `site/rotas/rascunho.js` ⏳
+- [x] `site/rotas/rascunho.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/staff.js` ✅ (`site/staff.rs`)
-- [ ] `site/rotas/sugestoes.js` ⏳
+- [x] `site/rotas/sugestoes.js` ✅ (`site/extras.rs`)
 - [ ] `site/rotas/teste.js` ⏳
 - [x] `site/servidor.js` ✅ (`site/mod.rs`; o push do IP novo vem com `site/push.js`)
 - [x] `site/sessao.js` ✅ (`site/sessao.rs`, cookie conferido com um token do Node)
@@ -204,7 +204,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Banco (models)
 
 - [x] `models/AcessoCaso.js` ✅
-- [ ] `models/AvisoSite.js` ⏳
+- [x] `models/AvisoSite.js` ✅
 - [ ] `models/BatimentoBot.js` ⏳
 - [x] `models/BloqueioBot.js` ✅ (`bloqueio.rs`)
 - [ ] `models/ChatBanimento.js` ⏳
@@ -213,14 +213,14 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/ChatModeracao.js` ⏳
 - [ ] `models/ChatSala.js` ⏳
 - [ ] `models/ChatSinalizacao.js` ⏳
-- [ ] `models/ChavePush.js` ⏳
+- [x] `models/ChavePush.js` ✅
 - [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
 - [x] `models/ConfigSite.js` ✅
 - [ ] `models/Denuncia.js` 🟡 criação igual ao mongoose (padrões, +45 dias, createdAt). Os avisos ao site em tempo real (`eventosDenuncia`) vêm com o site (etapa 8)
 - [ ] `models/DenunciaMensagem.js` 🟡 registro das mensagens iniciais
 - [ ] `models/DenunciaStaff.js` ⏳
 - [ ] `models/GlobalConfig.js` 🟡 isentos e tabela de motivos; o resto vem com a ponte
-- [ ] `models/InscricaoPush.js` ⏳
+- [x] `models/InscricaoPush.js` ✅
 - [ ] `models/LoginSite.js` ⏳
 - [ ] `models/MetaStaff.js` ⏳
 - [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
@@ -235,11 +235,11 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `models/PontePunicao.js` ✅ gravado com os padrões do esquema (`ponte/punicao.rs`)
 - [ ] `models/PonteServidor.js` ⏳
 - [ ] `models/PonteUso.js` ⏳
-- [ ] `models/RascunhoDenuncia.js` ⏳
+- [x] `models/RascunhoDenuncia.js` ✅
 - [x] `models/SenhaStaff.js` → `senha.rs` (`senhastaffs`, banco principal)
 - [ ] `models/StaffProfile.js` 🟡 nota da avaliação ✅ (mesmo upsert); resto na etapa 5
 - [x] `models/Strike.js` ✅ (`strikes.rs`)
-- [ ] `models/Sugestao.js` ⏳
+- [x] `models/Sugestao.js` ✅
 - [ ] `models/TesteResposta.js` ⏳
 - [ ] `models/TesteStaff.js` ⏳
 - [ ] `models/Usuario.js` 🟡 leitura da conta em `banco.rs`

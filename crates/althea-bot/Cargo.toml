@@ -42,6 +42,8 @@ subtle = "2.6.1"
 serde.workspace = true
 tower.workspace = true
 tower-http.workspace = true
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+aes-gcm = "0.10"
 
 [lints]
 workspace = true
