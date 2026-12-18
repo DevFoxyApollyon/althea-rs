@@ -191,11 +191,11 @@ pub async fn gamemode_sem_responder(dados: &Dados, conexao: Option<ObjectId>) ->
 async fn usar(dados: &Dados, pedido: &Document, acao: &str, detalhes: Document) {
     if let Some(u) = dados.banco.secundaria("ponteusos") {
         let _ = u
-            .insert_one(doc! {
+            .insert_one(crate::retencao::marcado(doc! {
                 "guildId": txt(pedido, "guildId"), "em": DateTime::now(), "acao": acao,
                 "punicaoId": campo(pedido, "punicaoId"), "contaId": "", "nick": "", "comando": "",
                 "ip": "", "detalhes": detalhes, "__v": 0,
-            })
+            }, "ponteusos"))
             .await;
     }
 }

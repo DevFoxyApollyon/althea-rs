@@ -25,6 +25,7 @@ mod motivos;
 )]
 mod ponte;
 mod ranking_diario;
+mod retencao;
 #[allow(
     dead_code,
     reason = "etapa 7 em andamento: /desbanir, /tempban e /ponte usam o resto"

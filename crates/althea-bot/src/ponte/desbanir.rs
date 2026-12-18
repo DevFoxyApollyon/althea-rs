@@ -333,18 +333,22 @@ pub async fn desbanir(
         })
         .collect();
     pedidos
-        .insert_many(novos)
+        .insert_many(
+            novos
+                .into_iter()
+                .map(|d| crate::retencao::marcado(d, "pontepedidosgm")),
+        )
         .await
         .map_err(|_| "Não foi possível criar o pedido. Tente de novo.")?;
     let contas: Vec<i64> = alvos.iter().map(|a| a.conta).collect();
     if let Some(u) = dados.banco.secundaria("ponteusos") {
         let _ = u
-            .insert_one(doc! {
+            .insert_one(crate::retencao::marcado(doc! {
                 "guildId": guild, "em": DateTime::now(), "acao": "gm_enviar", "punicaoId": punicao_id,
                 "contaId": "", "nick": "", "comando": "", "ip": "",
                 "detalhes": { "sub": "desbanir", "por": &staff.id, "nome": &staff.nome, "contas": contas.clone(), "teste": limites.modo_teste },
                 "__v": 0,
-            })
+            }, "ponteusos"))
             .await;
     }
     let avisos_ficam = !tira_avisos && alvos.iter().any(|a| numero(&a.alvo, "avisos") > 0);
@@ -584,7 +588,7 @@ async fn pedido_avulso(
         .banco
         .secundaria("pontepedidosgm")
         .ok_or("Não foi possível criar o pedido.")?
-        .insert_one(p.clone())
+        .insert_one(crate::retencao::marcado(p.clone(), "pontepedidosgm"))
         .await
         .map_err(|_| "Não foi possível criar o pedido.")?;
     Ok(p)
@@ -680,12 +684,12 @@ pub async fn desfazer_por_conta(
     let p = pedido_avulso(dados, &servidor, guild, conta, tipo, avisos, staff).await?;
     if let Some(u) = dados.banco.secundaria("ponteusos") {
         let _ = u
-            .insert_one(doc! {
+            .insert_one(crate::retencao::marcado(doc! {
                 "guildId": guild, "em": DateTime::now(), "acao": "gm_enviar", "punicaoId": Bson::Null,
                 "contaId": "", "nick": "", "comando": "", "ip": "",
                 "detalhes": { "sub": tipo, "via": "desbanir_id", "por": &staff.id, "nome": &staff.nome, "conta": conta, "avisos": avisos },
                 "__v": 0,
-            })
+            }, "ponteusos"))
             .await;
     }
     Ok((avisos, p.get_bool("teste").unwrap_or(false)))

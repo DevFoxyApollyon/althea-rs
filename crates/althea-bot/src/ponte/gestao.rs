@@ -52,10 +52,10 @@ fn txt(d: &Document, k: &str) -> String {
 async fn auditar(dados: &Dados, guild: &str, acao: &str, detalhes: Document) {
     if let Some(u) = colecao(dados, "ponteusos") {
         let _ = u
-            .insert_one(doc! {
+            .insert_one(crate::retencao::marcado(doc! {
                 "guildId": guild, "em": DateTime::now(), "acao": acao, "punicaoId": Bson::Null,
                 "contaId": "", "nick": "", "comando": "", "ip": "", "detalhes": detalhes, "__v": 0,
-            })
+            }, "ponteusos"))
             .await;
     }
 }

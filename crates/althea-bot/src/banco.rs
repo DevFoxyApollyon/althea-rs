@@ -245,6 +245,7 @@ impl Banco {
             m.insert("guildId", guild_id.to_string());
             m.insert("threadId", thread_id.to_string());
             m.insert("expiraEm", expira_em);
+            crate::retencao::marcar(&mut m, "denunciamensagems");
             if let Err(e) = colecao
                 .update_one(
                     doc! { "threadId": thread_id.to_string(), "mensagemId": id },

@@ -112,11 +112,14 @@ pub async fn auditar(
     let mut d = doc! { "por": &quem.id, "nome": &quem.nome };
     d.extend(detalhes);
     let r = col
-        .insert_one(doc! {
-            "guildId": txt(punicao, "guildId"), "em": DateTime::now(), "acao": acao,
-            "punicaoId": punicao.get("_id").cloned().unwrap_or(Bson::Null),
-            "contaId": "", "nick": "", "comando": "", "ip": "", "detalhes": d, "__v": 0,
-        })
+        .insert_one(crate::retencao::marcado(
+            doc! {
+                "guildId": txt(punicao, "guildId"), "em": DateTime::now(), "acao": acao,
+                "punicaoId": punicao.get("_id").cloned().unwrap_or(Bson::Null),
+                "contaId": "", "nick": "", "comando": "", "ip": "", "detalhes": d, "__v": 0,
+            },
+            "ponteusos",
+        ))
         .await;
     if let Err(erro) = r {
         tracing::warn!(%erro, acao, "falha ao registrar uso da ponte");
@@ -541,6 +544,7 @@ async fn registrar(
         "aplicadaPor": { "instalacaoId": Bson::Null, "nomePc": "" }, "resultado": [],
         "nota": { "texto": "", "por": "", "em": Bson::Null }, "criadoEm": agora, "__v": 0,
     };
+    let novo = crate::retencao::marcado(novo, "pontepunicoes");
     let mut update = doc! { "$setOnInsert": novo.clone() };
     if origem == "canal_staff" {
         update.insert("$set", doc! { "cadeiaStaffPor": aceito_por.clone() });
@@ -898,7 +902,14 @@ async fn enviar(
         })
         .collect();
     let lista = preparar_trocas(&dados.banco, docs, limites.max_ban_dias, agora).await;
-    if let Err(erro) = pedidos_col.insert_many(lista.clone()).await {
+    if let Err(erro) = pedidos_col
+        .insert_many(
+            lista
+                .iter()
+                .map(|d| crate::retencao::marcado(d.clone(), "pontepedidosgm")),
+        )
+        .await
+    {
         let _ = pedidos_col
             .update_many(
                 doc! { "punicaoId": pid, "status": { "$in": ["aprovado", "aguardando"] } },
@@ -1004,6 +1015,7 @@ pub fn pedido_com_padroes(mut d: Document) -> Document {
             d.insert(k, v);
         }
     }
+    crate::retencao::marcar(&mut d, "pontepedidosgm");
     d
 }
 

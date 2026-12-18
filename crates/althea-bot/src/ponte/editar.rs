@@ -491,11 +491,11 @@ pub async fn editar_alvo_gm(
     .ok_or(MUDOU)?;
     if let Some(usos) = dados.banco.secundaria("ponteusos") {
         let _ = usos
-            .insert_one(doc! {
+            .insert_one(crate::retencao::marcado(doc! {
                 "guildId": guild, "em": althea_mongo::bson::DateTime::now(), "acao": "editar", "punicaoId": punicao_id,
                 "contaId": "", "nick": "", "comando": "", "ip": "",
                 "detalhes": { "via": "discord_gm", "por": &staff.id, "alvoId": alvo_id }, "__v": 0,
-            })
+            }, "ponteusos"))
             .await;
     }
     atualizar_mensagem_gm(ctx, dados, punicao_id).await;
