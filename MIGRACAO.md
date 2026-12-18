@@ -18,8 +18,8 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | Etapa | O que | Pronto quando |
 |---|---|---|
 | 1 | API da gamemode | ✅ contrato igual ao Node |
-| 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | 🟡 código pronto e testado sem Discord; falta ligar com um bot de teste |
-| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | 🟡 3a, 3b e 3c feitas (`/denuncia`, formulário, envio, consulta, entrar no tópico, Reivindicar, Analisar, Aceitar com formulário de punição, Recusar, Add Player, Recusar da Cadeia Staff); Corrigir dados, Abrir Ticket e avaliação do atendimento também; falta: Aceitar da Cadeia Staff e refazer a punição na fila ao corrigir (ponte, etapa 7). Pronto quando: denúncia completa num servidor de teste |
+| 2 | Base do `althea-bot`: Discord, banco, site e API no mesmo app, `/status` | ✅ ligado com o bot de teste num servidor de teste |
+| 3 | Denúncias: `/denuncia`, botões de status, aceite, punição, add player, reivindicar, leia o aviso | ✅ 3a–3c, Corrigir dados (refaz os jogadores na fila da ponte), Abrir Ticket, avaliação, Aceitar e Recusar da Cadeia Staff com senha |
 | 4 | Auto-finalizador e exportação HTML/ZIP | ✅ botão Finalizar e auto-finalizador (7 dias, recusa automática, ZIP por canal, anexos grandes como link, DM, esperas após falha). Falta só testar num servidor de teste. Diferenças: o HTML automático é o mesmo do botão; a checagem de memória e o registro na Saúde do site ficam para a etapa 9 |
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
@@ -46,22 +46,22 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Início do bot
 
-- [ ] `index.js` 🟡 `althea-bot/src/main.rs`: Discord, banco, site e API no mesmo app; faltam os jobs e os outros eventos
+- [x] `index.js` ✅ `althea-bot/src/main.rs`: os 11 eventos do Node (pronto, servidor novo, tópico apagado, mensagens, interações, membros, ban), os jobs (etapa 9) e a retenção ao ligar
 
 ### Comandos e botões (Discord)
 
 - [x] `Handlers/LogManager.js` ✅ (`comandos/status_denuncia.rs`, `embed_de_log`)
 - [x] `Handlers/corrigirHandler.js` ✅ (refaz a punição na fila do jogo)
 - [x] `Handlers/exportDenuncia.js` ✅ (`comandos/finalizar.rs`)
-- [ ] `Handlers/handlerStatusButton.js` ⏳
-- [ ] `Handlers/interactionEvents.js` ⏳
-- [ ] `Handlers/interactionHandler.js` 🟡 roteamento em `main.rs` (denúncia, status, provas, /link, painel); falta a parte da ponte (etapa 7)
+- [x] `Handlers/handlerStatusButton.js` ✅ não se aplica: fachada que só reexporta `statusDenuncia/*` (já em `comandos/status_denuncia.rs`)
+- [x] `Handlers/interactionEvents.js` ✅ (`main.rs`: bloqueado, testes obrigatórios e pendentes antes de reivindicar em `reivindicacao.rs`; o monitoramento vem do `/status`)
+- [x] `Handlers/interactionHandler.js` ✅ roteamento em `main.rs`: os 60 customIds da tabela do Node conferidos no Rust. `detailed_status` e `status_restart_confirm` são rotas mortas no Node (nenhum botão os cria)
 - [x] `Handlers/leiaAvisoHandler.js` ✅ aviso no fim do canal (`denuncia_envio.rs`)
 - [x] `Handlers/memberEvents.js` ✅ (`membros.rs`: apelido, apelido de volta ao entrar, bloqueio de quem tira o dono)
 - [x] `Handlers/messageDeleteHandler.js` ✅ (`apagadas.rs`; as mensagens dos canais de denúncia ficam guardadas por 30 minutos, como o cache do Node)
-- [ ] `Handlers/messageEvents.js` 🟡 `mensagens.rs`: registro e espelhos das mensagens, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; falta o aviso ao site (etapa 8); bloqueado não usa "!" (checagem do poise)
-- [ ] `Handlers/ponteGamemode.js` 🟡 `ponte/botoes.rs`: Enviar, Cancelar, Sem ir ao jogo, Usar sugestão; `ponte/editar.rs`: Editar (menu e modal) e Cadastrar motivo; `ponte/incertos.rs`: botões dos incertos
-- [ ] `Handlers/statusDenuncia/acoesStatus.js` 🟡 Analisar, Recusar, `log_recusar_` e `log_aceitar_` ✅ (sem a senha da Cadeia Staff, que vem na 7c); recusa por mensagem/desfeita com a ponte (etapa 7)
+- [x] `Handlers/messageEvents.js` ✅ `mensagens.rs`: registro e espelhos, cópia do tópico público, "recusado", tópico restrito, strikes, YouTube, edição e apagada; o site recebe pelas change streams de `denunciamensagems`; bloqueado não usa "!" (checagem do poise)
+- [x] `Handlers/ponteGamemode.js` ✅ `ponte/botoes.rs`, `ponte/editar.rs` e `ponte/incertos.rs` (todos os botões, menus e formulários da ponte conferidos pelo customId)
+- [x] `Handlers/statusDenuncia/acoesStatus.js` ✅ `comandos/status_denuncia.rs`: Analisar, Aceitar, Recusar (botão, palavra-chave e `recusar_denuncia_desfeita` do /desbanir), análise automática, `log_aceitar_`/`log_recusar_` com a senha da Cadeia Staff e o envio ao jogo no aceite
 - [x] `Handlers/statusDenuncia/adicionarJogador.js` ✅
 - [x] `Handlers/statusDenuncia/botoesStatus.js` ✅
 - [x] `Handlers/statusDenuncia/mensagensStatus.js` ✅
@@ -74,7 +74,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `commands/painel.js` ✅ (`comandos/painel.rs`: /painel e !painel, menu, formulários e histórico)
 - [x] `commands/ponte.js` ✅ (`ponte/gestao.rs`: `/ativar`, `/ponte motivos` e `/ponte-codigo`)
 - [x] `commands/ponteGamemode.js` ✅ (`ponte/gestao.rs`: credenciais, pausar, retomar e limites)
-- [ ] `commands/provaStaff.js` 🟡 `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar (manda ao jogo), Recusar, recusa pela Cadeia Staff, `/tempban` e `atualizarProvasForaDaTabela`
+- [x] `commands/provaStaff.js` ✅ `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar (manda ao jogo), Recusar, recusa pela Cadeia Staff, `/tempban` e `atualizarProvasForaDaTabela`
 - [x] `commands/rank.js` ✅ (`comandos/rank.rs`)
 - [x] `commands/slash.js` ✅ (`comandos_barra.rs`: por servidor, cria ou edita só o que mudou, nunca apaga; servidor novo também; só com `ALTHEA_REGISTRAR_COMANDOS=1`. Testado com o bot de teste: na segunda vez não edita nada)
 - [x] `commands/status.js` ✅ `althea-bot/src/comandos/status.rs` (sem cache e sem heap, que não existem em Rust)
@@ -92,7 +92,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 
 - [x] `services/bloqueioBot.js` ✅ (`bloqueio.rs`: barra comandos, botões e formulários, bloqueia quem tira o dono; lista, bloquear e desbloquear pelo `/admin`)
-- [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`, `voltarParaCadeiaStaff`, `reclassificarFila`, `refazerSemJogador` e `fecharBansJaSetados` (ao ligar)
+- [x] `services/ponteSamp/aceite.js` ✅ `ponte/alvos.rs` e `ponte/punicao.rs`
 - [x] `services/ponteSamp/acessoAdmin.js` ✅ (`site/acesso_admin.rs`)
 - [x] `services/ponteSamp/alertasGm.js` → `ponte/alertas.rs` (selo, IP bloqueado e devoluções chegam pelos eventos da API)
 - [x] `services/ponteSamp/aoVivo.js` ✅ (`site/eventos.rs`, avisos pelos change streams do MongoDB)
@@ -100,19 +100,19 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `services/ponteSamp/chaveMestra.js` 🟡 ler a chave e a impressão (`/admin/api/chave`); a troca com recifragem e gravação no `.env` não foi portada (precisa de autorização do dono)
 - [x] `services/ponteSamp/cifra.js` ✅ althea-cifra
 - [x] `services/ponteSamp/conexoesGm.js` ✅ (`ponte/gestao.rs`)
-- [ ] `services/ponteSamp/constantes.js` 🟡 tabela padrão de motivos em `motivos.rs`; o resto vem com a ponte
+- [x] `services/ponteSamp/constantes.js` ✅ tabelas e limites em `motivos.rs`, `ponte/gm.rs` e `site/ponte_admin.rs`; os enums viram textos nas consultas
 - [x] `services/ponteSamp/desbanirGm.js` → `ponte/desbanir.rs`
-- [ ] `services/ponteSamp/discordGm.js` 🟡 `ponte/gm.rs` (embed e pedido, conferidos com o Node) e `ponte/punicao.rs` (postar, atualizar, `enviarAoJogo`, `nicksConhecidos`); Enviar, Cancelar, Sem ir ao jogo e sugestão em `ponte/botoes.rs`, Editar e Cadastrar motivo em `ponte/editar.rs`
-- [ ] `services/ponteSamp/eventosGm.js` 🟡 `ponte/eventos.rs` (liga com `PONTE_SAMP_ATIVA=1`; no Rust não há repasse, o bot sempre processa): entregues e resultado; alertas em `ponte/alertas.rs`. Nunca rodar junto com o worker do Node no mesmo banco
+- [x] `services/ponteSamp/discordGm.js` ✅ `ponte/gm.rs`, `ponte/punicao.rs`, `ponte/botoes.rs` e `ponte/editar.rs`
+- [x] `services/ponteSamp/eventosGm.js` ✅ `ponte/eventos.rs` e `ponte/alertas.rs` (sem repasse: o bot sempre processa). Nunca rodar junto com o worker do Node no mesmo banco
 - [x] `services/ponteSamp/gestao.js` ✅ (`ponte/gestao.rs` e `ponte/punicao.rs`; `desativarGuild` e `limparFila` em `site/ponte_admin.rs`)
 - [x] `services/ponteSamp/incertosGm.js` → `ponte/incertos.rs` (job de 30 s, liga com `PONTE_SAMP_ATIVA=1`)
 - [ ] `services/ponteSamp/limpezaPc.js` 🟡 (`ponte/limpeza_pc.rs`: devolve à gamemode o que o PC estava aplicando e posta os embeds que faltam; a parte que APAGA dados do PC não foi portada (o Node já apagou; apagar no Rust precisa de autorização))
 - [x] `services/ponteSamp/motivos.js` ✅ `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; `tabelaParaTexto` e `textoParaTabela` em `ponte/gestao.rs`
-- [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos (althea-api); `fecharPunicaoSePronta`, `descreverComando` e `explicarCodigo` no bot; `depoisDoResultado`, `garantirEfeitos` e `registrarAplicada` em `ponte/eventos.rs`; `marcarIncertos`, `reenviarSozinho`, `gamemodeSemResponder` em `ponte/incertos.rs`
+- [x] `services/ponteSamp/pedidosGm.js` ✅ entrega e resultado na `althea-api`; o resto em `ponte/eventos.rs` e `ponte/incertos.rs`
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
 - [x] `services/ponteSamp/seguranca.js` ✅ (`ponte/gestao.rs`)
 - [x] `services/ponteSamp/trocaDeBan.js` ✅ `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas e `corrigirBanSomado`; o ciclo de 30 s roda em `ponte/incertos.rs`
-- [ ] `services/ponteSamp/validacao.js` 🟡 `separarContas`, `classificarMotivo` `validarAlvos` (`ponte/editar.rs`) e `validarTabela` (`motivos.rs`) feitos
+- [x] `services/ponteSamp/validacao.js` ✅ `ponte/editar.rs` e `motivos.rs`
 - [x] `services/rankService.js` ✅
 
 ### Site: servidor e rotas
@@ -132,7 +132,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/rotas/avisos.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/chat.js` ✅ (`site/chat.rs, anexos no GridFS chatArquivos com pedidos por trecho`)
 - [x] `site/rotas/chatSala.js` ✅ (`site/chat.rs`)
-- [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
+- [x] `site/rotas/comum.js` ✅ `site/comum.rs`, `site/mod.rs`, `site/chat.rs` (presença) e `site/denuncias.rs` (assinatura dos arquivos)
 - [x] `site/rotas/denuncias.js` ✅ (`site/denuncias.rs`, com o tempo real por SSE)
 - [x] `site/rotas/gestao.js` ✅ (`site/gestao.rs`)
 - [x] `site/rotas/identificacao.js` ✅ (`site/denuncias.rs`)
@@ -215,33 +215,33 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `models/ChavePush.js` ✅
 - [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
 - [x] `models/ConfigSite.js` ✅
-- [ ] `models/Denuncia.js` 🟡 criação igual ao mongoose (padrões, +45 dias, createdAt). Os avisos ao site em tempo real (`eventosDenuncia`) vêm com o site (etapa 8)
-- [ ] `models/DenunciaMensagem.js` 🟡 registro das mensagens iniciais
-- [ ] `models/DenunciaStaff.js` ⏳
-- [ ] `models/GlobalConfig.js` 🟡 isentos e tabela de motivos; o resto vem com a ponte
+- [x] `models/Denuncia.js` ✅ criação igual ao mongoose (padrões, +45 dias, createdAt); o site em tempo real lê pelas change streams (`site/denuncias.rs`)
+- [x] `models/DenunciaMensagem.js` ✅ `banco.rs` e `mensagens.rs`: registro, edição e apagada
+- [x] `models/DenunciaStaff.js` ✅ `comandos/provastaff.rs` (mesmos campos)
+- [x] `models/GlobalConfig.js` ✅ isentos (`isentos.rs`) e tabela de motivos (`motivos.rs`)
 - [x] `models/InscricaoPush.js` ✅
 - [x] `models/LoginSite.js` ✅ (`site/sessoes.rs` e `site/gestao.rs`)
 - [x] `models/MetaStaff.js` ✅ (`site/gestao.rs`)
-- [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
+- [x] `models/ModerationAction.js` ✅ gravação (mesmos campos, semana e retenção) e consultas do rank, ranking diário, staff e gestão
 - [x] `models/NotaInterna.js` ✅
 - [x] `models/PainelHistorico.js` ✅ (gravado pelo /painel; o site lê na etapa 8)
 - [x] `models/PonteAcessoAdmin.js` ✅
-- [ ] `models/PonteCodigo.js` ⏳
-- [ ] `models/PonteConexaoGm.js` ⏳
-- [ ] `models/PonteEventoGm.js` ⏳
-- [ ] `models/PonteMotivos.js` ⏳
+- [x] `models/PonteCodigo.js` ✅ `ponte/gestao.rs` e `site/ponte_admin.rs` (mesmos campos e padrões)
+- [x] `models/PonteConexaoGm.js` ✅ `althea-mongo`, `ponte/gestao.rs` e `site/ponte_admin.rs`
+- [x] `models/PonteEventoGm.js` ✅ `althea-mongo` e `ponte/eventos.rs`
+- [x] `models/PonteMotivos.js` ✅ `motivos.rs`
 - [x] `models/PontePedidoGm.js` ✅ gravado com os padrões do esquema (`ponte/punicao.rs`)
 - [x] `models/PontePunicao.js` ✅ gravado com os padrões do esquema (`ponte/punicao.rs`)
-- [ ] `models/PonteServidor.js` ⏳
-- [ ] `models/PonteUso.js` ⏳
+- [x] `models/PonteServidor.js` ✅ `ponte/gestao.rs`, `ponte/gm.rs` (limites) e `site/ponte_admin.rs`
+- [x] `models/PonteUso.js` ✅ registros com os padrões do esquema (`ponte/punicao.rs::auditar` e o `/admin`)
 - [x] `models/RascunhoDenuncia.js` ✅
 - [x] `models/SenhaStaff.js` → `senha.rs` (`senhastaffs`, banco principal)
-- [ ] `models/StaffProfile.js` 🟡 nota da avaliação ✅ (mesmo upsert); resto na etapa 5
+- [x] `models/StaffProfile.js` ✅ nota da avaliação (mesmo upsert) e leitura na gestão e no ranking
 - [x] `models/Strike.js` ✅ (`strikes.rs`)
 - [x] `models/Sugestao.js` ✅
 - [x] `models/TesteResposta.js` ✅
 - [x] `models/TesteStaff.js` ✅
-- [ ] `models/Usuario.js` 🟡 leitura da conta em `banco.rs`
+- [x] `models/Usuario.js` ✅ `banco.rs`: vínculo da conta no /denuncia, último tópico e buscas por conta
 
 ### Utilitários
 
@@ -259,30 +259,30 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/denunciaMensagens.js` ✅ (`banco.rs` e `mensagens.rs`)
 - [x] `utils/denunciasTravadas.js` ✅ (`site/painel_bot.rs; o evento de tópico apagado, que faltava no Rust, agora marca a denúncia`)
 - [x] `utils/dmSegura.js` ✅ `dm.rs`
-- [ ] `utils/env.js` ⏳
+- [x] `utils/env.js` ✅ `config.rs`: `DISCORD_TOKEN`, `MONGODB_URI` e `SECONDARY_DB_URI` obrigatórias; aviso no log para cada opcional que falta
 - [x] `utils/espelhos.js` ✅ (`espelhos.rs`: limpeza de hora em hora, resumo e andamento para o site)
 - [x] `utils/esperas.js` ✅ `servidor.rs`
-- [ ] `utils/eventosDenuncia.js` ⏳
+- [x] `utils/eventosDenuncia.js` ✅ não se aplica: aviso em memória para o site; no Rust o site ouve as change streams do MongoDB
 - [x] `utils/exportUtils.js` ✅
 - [x] `utils/feedback.js` ✅ (`comandos/denuncia_extras.rs`)
-- [ ] `utils/garantirDependencias.js` ⏳
+- [x] `utils/garantirDependencias.js` ✅ não se aplica: reinstala o discord.js no node_modules; o Rust compila com `Cargo.lock`
 - [x] `utils/historicoPainel.js` ✅ (`comandos/painel.rs`; `ultimasAlteracoes` em `site/painel_bot.rs`)
 - [x] `utils/htmlFinalizador.js` ✅ (usa o mesmo HTML do botão Finalizar)
-- [ ] `utils/logger.js` ⏳
+- [x] `utils/logger.js` ✅ `tracing` com `registro_erros.rs` (texto ou JSON, segredos escondidos)
 - [x] `utils/memoria.js` ✅ (`memoria.rs` (faixas, travamento do runtime, saída limpa acima de 2600 MB, atividade do AutoFinalizador))
 - [x] `utils/nickUtils.js` ✅ `util.rs`
 - [x] `utils/palavrasProibidas.js` ✅ listas do formulário em `validacao.rs` e do chat em `strikes.rs`
 - [x] `utils/permissoesDoBot.js` ✅ (`site/painel_bot.rs`)
-- [ ] `utils/persistencia.js` ⏳
-- [ ] `utils/primaryDb.js` ⏳
-- [ ] `utils/protecaoDoBot.js` ⏳
+- [x] `utils/persistencia.js` ✅ `banco.rs` (`principal` e `secundaria`) e `retencao.rs`
+- [x] `utils/primaryDb.js` ✅ `banco.rs`
+- [x] `utils/protecaoDoBot.js` ✅ não se aplica: não é usado em nenhum lugar do Node (nem o freio nem `SERVIDORES_PERMITIDOS`)
 - [x] `utils/registroDeErros.js` ✅ (`registro_erros.rs` (camada do `tracing` com os mesmos filtros de segredo))
 - [x] `utils/restricaoTopicos.js` ✅ (botão em `denuncia_envio.rs`, restrição em `mensagens.rs`)
-- [ ] `utils/retencaoDados.js` ⏳
+- [x] `utils/retencaoDados.js` ✅ `retencao.rs`: validade de cada registro novo e `prepararRetencaoNoBanco` ao ligar (teste no banco)
 - [x] `utils/saudeBanco.js` ✅ (`saude_banco.rs` (ping a cada 15 s no lugar dos eventos do mongoose; a repetição fica com o driver))
-- [ ] `utils/secondaryDb.js` ⏳
+- [x] `utils/secondaryDb.js` ✅ `banco.rs`
 - [x] `utils/senhaStaff.js` → `senha.rs` (scrypt igual ao Node; o hash do Node confere no Rust)
-- [ ] `utils/smartCache.js` ⏳
+- [x] `utils/smartCache.js` ✅ não se aplica: o Rust guarda a config de cada servidor no próprio cache do `banco.rs`
 - [x] `utils/strikeWords.js` ✅ (`strikes.rs`)
 - [x] `utils/testesObrigatorios.js` ✅ (`reivindicacao.rs`)
 - [x] `utils/userSyncAndNotify.js` ✅ DM ao acusado e troca de apelido (`membros.rs`)
@@ -295,4 +295,4 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [x] `scripts/pacote-squarecloud.js` ✅ (`scripts/pacote-bot.ps1`: zip do bot com `squarecloud.app` próprio e o `.env` da hospedagem, sem registrar comandos)
 - [x] `scripts/restaurar-backup.js` ✅ (`althea restaurar-backup [nome] [--confirmar]` (`backup.rs`))
-- [ ] `scripts/ver-bancos.js` ⏳
+- [x] `scripts/ver-bancos.js` ✅ `althea ver-bancos` (`retencao.rs::descrever`, só lê)

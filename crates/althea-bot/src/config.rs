@@ -55,6 +55,43 @@ impl fmt::Debug for ConfigBot {
     }
 }
 
+/// `OPCIONAIS` de `utils/env.js`: sem elas o bot liga, com um aviso.
+pub const OPCIONAIS: [(&str, &str); 5] = [
+    (
+        "SUPORTE_BOT_ID",
+        "sem ele ninguém recebe o acesso de suporte ao painel",
+    ),
+    (
+        "BOT_ALVO_ID",
+        "sem ele a sincronização de nicknames fica desligada",
+    ),
+    (
+        "OWNER_DISCORD_ID",
+        "sem ele ninguém gera códigos da ponte com o jogo nem abre o /admin",
+    ),
+    (
+        "PONTE_SAMP_ATIVA",
+        "sem ela (1) a ponte com o jogo fica desligada",
+    ),
+    (
+        "PONTE_CHAVE_MESTRA",
+        "sem ela a ponte com a gamemode fica desligada (a API responde 503)",
+    ),
+];
+
+/// Avisa no log cada opcional que falta (`validarEnv`).
+pub fn avisar_opcionais(ler: impl Fn(&str) -> Option<String>) -> Vec<&'static str> {
+    let faltam: Vec<&'static str> = OPCIONAIS
+        .iter()
+        .filter(|(nome, _)| ler(nome).is_none_or(|v| v.trim().is_empty()))
+        .map(|(nome, _)| *nome)
+        .collect();
+    for (nome, motivo) in OPCIONAIS.iter().filter(|(n, _)| faltam.contains(n)) {
+        tracing::warn!("{nome} não definida: {motivo}.");
+    }
+    faltam
+}
+
 impl ConfigBot {
     pub fn do_ambiente() -> Result<Self, ErroConfig> {
         Self::de(|nome| std::env::var(nome).ok())
@@ -69,6 +106,9 @@ impl ConfigBot {
         };
         let token = valor("DISCORD_TOKEN").ok_or(ErroConfig::Falta("DISCORD_TOKEN"))?;
         let uri_principal = valor("MONGODB_URI").ok_or(ErroConfig::Falta("MONGODB_URI"))?;
+        // Obrigatória como no Node (`utils/env.js`): o resto do bot e o site ficam nele.
+        let uri_secundaria =
+            valor("SECONDARY_DB_URI").ok_or(ErroConfig::Falta("SECONDARY_DB_URI"))?;
         let guild_id = match valor("GUILD_ID") {
             Some(v) => Some(v.parse().map_err(|_| ErroConfig::Invalida("GUILD_ID"))?),
             None => None,
@@ -79,7 +119,7 @@ impl ConfigBot {
         Ok(Self {
             token,
             uri_principal,
-            uri_secundaria: valor("SECONDARY_DB_URI"),
+            uri_secundaria: Some(uri_secundaria),
             suporte_bot_id: valor("SUPORTE_BOT_ID").and_then(|v| v.parse().ok()),
             site_url,
             guild_id,
@@ -111,6 +151,10 @@ mod testes {
             ConfigBot::de(ler(&[("DISCORD_TOKEN", "t")])).err(),
             Some(ErroConfig::Falta("MONGODB_URI"))
         );
+        assert_eq!(
+            ConfigBot::de(ler(&[("DISCORD_TOKEN", "t"), ("MONGODB_URI", "m")])).err(),
+            Some(ErroConfig::Falta("SECONDARY_DB_URI"))
+        );
     }
 
     #[test]
@@ -118,6 +162,7 @@ mod testes {
         let c = ConfigBot::de(ler(&[
             ("DISCORD_TOKEN", "t"),
             ("MONGODB_URI", "mongodb://x"),
+            ("SECONDARY_DB_URI", "s"),
             ("GUILD_ID", " 595732094899060736 "),
         ]))
         .expect("config");
@@ -130,6 +175,7 @@ mod testes {
         let c = ConfigBot::de(ler(&[
             ("DISCORD_TOKEN", "t"),
             ("MONGODB_URI", "m"),
+            ("SECONDARY_DB_URI", "s"),
             ("ALTHEA_REGISTRAR_COMANDOS", "1"),
         ]))
         .expect("config");
@@ -137,6 +183,7 @@ mod testes {
         let c = ConfigBot::de(ler(&[
             ("DISCORD_TOKEN", "t"),
             ("MONGODB_URI", "m"),
+            ("SECONDARY_DB_URI", "s"),
             ("SITE_URL", "https://site.com//"),
         ]))
         .expect("config");
@@ -144,6 +191,7 @@ mod testes {
         let c = ConfigBot::de(ler(&[
             ("DISCORD_TOKEN", "t"),
             ("MONGODB_URI", "m"),
+            ("SECONDARY_DB_URI", "s"),
             ("SITE_URL", "http://localhost:3000"),
         ]))
         .expect("config");
@@ -152,6 +200,7 @@ mod testes {
             ConfigBot::de(ler(&[
                 ("DISCORD_TOKEN", "t"),
                 ("MONGODB_URI", "m"),
+                ("SECONDARY_DB_URI", "s"),
                 ("GUILD_ID", "abc")
             ]))
             .err(),

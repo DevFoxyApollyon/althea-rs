@@ -122,6 +122,159 @@ pub fn marcado(mut d: Document, colecao: &str) -> Document {
     d
 }
 
+const INDICE: &str = "dataRetencaoAte_1";
+const PREFIXO_GRIDFS: &str = "chatArquivos.";
+
+/// `liberarColecaoPermanente`: tira o índice de apagamento e a validade dos registros.
+async fn liberar_permanente(col: &mongodb::Collection<Document>) -> mongodb::error::Result<()> {
+    let nomes = col.list_index_names().await.unwrap_or_default();
+    if nomes.iter().any(|n| n == INDICE) {
+        col.drop_index(INDICE).await?;
+    }
+    col.update_many(
+        althea_mongo::bson::doc! { CAMPO: { "$exists": true } },
+        althea_mongo::bson::doc! { "$unset": { CAMPO: "" } },
+    )
+    .await?;
+    Ok(())
+}
+
+/// `prepararRetencaoNoBanco`: deixa as coleções de um banco de acordo com as regras, ao
+/// ligar (o mesmo que o Node faz a cada início). Registro sem validade passa a contar
+/// de agora; prazo que diminuiu traz quem tinha validade mais longa para o prazo novo.
+pub async fn preparar_no_banco(db: &mongodb::Database) -> mongodb::error::Result<()> {
+    use althea_mongo::bson::doc;
+    use futures_util::TryStreamExt as _;
+    let colecoes: Vec<mongodb::results::CollectionSpecification> =
+        db.list_collections().await?.try_collect().await?;
+    let agora = DateTime::now().timestamp_millis();
+    for spec in colecoes {
+        let nome = spec.name.as_str();
+        if nome.starts_with("system.")
+            || matches!(spec.collection_type, mongodb::results::CollectionType::View)
+            || REGRA_PROPRIA.contains(&nome)
+        {
+            continue;
+        }
+        let col = db.collection::<Document>(nome);
+        if PERMANENTES.contains(&nome) {
+            liberar_permanente(&col).await?;
+            continue;
+        }
+        let gridfs = nome.starts_with(PREFIXO_GRIDFS);
+        if gridfs && nome.ends_with(".chunks") {
+            continue;
+        }
+        // Sai qualquer apagamento antigo que não seja o da validade.
+        let indices: Vec<mongodb::IndexModel> = col.list_indexes().await?.try_collect().await?;
+        for indice in indices {
+            let Some(opcoes) = indice.options else {
+                continue;
+            };
+            let nome_indice = opcoes.name.clone().unwrap_or_default();
+            if opcoes.expire_after.is_some() && nome_indice != INDICE {
+                col.drop_index(nome_indice).await?;
+            }
+        }
+        let Some(validade) = validade(nome, agora) else {
+            continue;
+        };
+        col.update_many(
+            doc! { CAMPO: { "$exists": false } },
+            doc! { "$set": { CAMPO: validade } },
+        )
+        .await?;
+        if PRAZOS_EM_DIAS.iter().any(|(c, _)| *c == nome) {
+            col.update_many(
+                doc! { CAMPO: { "$gt": validade } },
+                doc! { "$set": { CAMPO: validade } },
+            )
+            .await?;
+        }
+        if !gridfs {
+            col.create_index(
+                mongodb::IndexModel::builder()
+                    .keys(doc! { CAMPO: 1 })
+                    .options(
+                        mongodb::options::IndexOptions::builder()
+                            .expire_after(std::time::Duration::ZERO)
+                            .build(),
+                    )
+                    .build(),
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Regra de uma coleção para o `ver-bancos`.
+pub fn regra_de(colecao: &str) -> String {
+    if PERMANENTES.contains(&colecao) {
+        "permanente".into()
+    } else if REGRA_PROPRIA.contains(&colecao) {
+        "regra própria".into()
+    } else {
+        PRAZOS_EM_DIAS
+            .iter()
+            .find(|(c, _)| *c == colecao)
+            .map_or_else(|| "6 meses".into(), |(_, d)| format!("{d} dias"))
+    }
+}
+
+/// `scripts/ver-bancos.js`: coleções, registros e se apagam sozinhas. Só lê.
+pub async fn descrever(rotulo: &str, db: &mongodb::Database) -> mongodb::error::Result<String> {
+    use althea_mongo::bson::doc;
+    use futures_util::TryStreamExt as _;
+    let mut nomes: Vec<String> = db
+        .list_collection_names()
+        .await?
+        .into_iter()
+        .filter(|n| !n.starts_with("system."))
+        .collect();
+    nomes.sort();
+    let mut saida = format!(
+        "\n{rotulo}: banco \"{}\", {} coleções\n",
+        db.name(),
+        nomes.len()
+    );
+    for nome in &nomes {
+        let col = db.collection::<Document>(nome);
+        let total = col.estimated_document_count().await.unwrap_or(0);
+        let indices: Vec<mongodb::IndexModel> = match col.list_indexes().await {
+            Ok(c) => c.try_collect().await.unwrap_or_default(),
+            Err(_) => Vec::new(),
+        };
+        let expira: Vec<String> = indices
+            .iter()
+            .filter(|i| i.options.as_ref().is_some_and(|o| o.expire_after.is_some()))
+            .filter_map(|i| i.keys.keys().next().cloned())
+            .collect();
+        let com_prazo = if expira.iter().any(|e| e == CAMPO) {
+            col.count_documents(doc! { CAMPO: { "$exists": true } })
+                .await
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let hoje = if expira.is_empty() {
+            "hoje não apaga".to_owned()
+        } else if com_prazo > 0 {
+            format!(
+                "hoje apaga por \"{}\" ({com_prazo} com validade)",
+                expira.join(", ")
+            )
+        } else {
+            format!("hoje apaga por \"{}\"", expira.join(", "))
+        };
+        saida.push_str(&format!(
+            "  {nome:<26} {total:>8} registros   regra: {:<14} {hoje}\n",
+            regra_de(nome)
+        ));
+    }
+    Ok(saida)
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -156,5 +309,102 @@ mod testes {
         let mut p = althea_mongo::bson::doc! {};
         marcar(&mut p, "configs");
         assert!(p.is_empty());
+    }
+
+    #[tokio::test]
+    async fn prepara_o_banco_como_o_node() {
+        use althea_mongo::bson::doc;
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let cliente = mongodb::Client::with_uri_str(&uri).await.expect("conecta");
+        let db = cliente.database("althea_retencao_t");
+        db.drop().await.ok();
+        let comum = db.collection::<Document>("acessocasos");
+        comum.insert_one(doc! { "a": 1 }).await.expect("grava");
+        let longe = DateTime::from_millis(DateTime::now().timestamp_millis() + 400 * DIA_MS);
+        comum
+            .insert_one(doc! { "a": 2, CAMPO: longe })
+            .await
+            .expect("grava");
+        // Apagamento antigo por outro campo: sai.
+        comum
+            .create_index(
+                mongodb::IndexModel::builder()
+                    .keys(doc! { "criado": 1 })
+                    .options(
+                        mongodb::options::IndexOptions::builder()
+                            .expire_after(std::time::Duration::from_secs(60))
+                            .build(),
+                    )
+                    .build(),
+            )
+            .await
+            .expect("índice");
+        let perm = db.collection::<Document>("configs");
+        perm.insert_one(doc! { "x": 1, CAMPO: longe })
+            .await
+            .expect("grava");
+        perm.create_index(
+            mongodb::IndexModel::builder()
+                .keys(doc! { CAMPO: 1 })
+                .options(
+                    mongodb::options::IndexOptions::builder()
+                        .expire_after(std::time::Duration::ZERO)
+                        .build(),
+                )
+                .build(),
+        )
+        .await
+        .expect("índice");
+        db.collection::<Document>("strikes")
+            .insert_one(doc! { "s": 1 })
+            .await
+            .expect("grava");
+
+        preparar_no_banco(&db).await.expect("prepara");
+
+        let limite = DateTime::now().timestamp_millis() + 16 * DIA_MS;
+        let docs: Vec<Document> =
+            futures_util::TryStreamExt::try_collect(comum.find(doc! {}).await.expect("lê"))
+                .await
+                .expect("lê");
+        assert!(docs.iter().all(|d| {
+            d.get_datetime(CAMPO)
+                .is_ok_and(|v| v.timestamp_millis() <= limite)
+        }));
+        let nomes = comum.list_index_names().await.expect("índices");
+        assert!(
+            nomes.contains(&INDICE.to_owned()) && !nomes.iter().any(|n| n.starts_with("criado"))
+        );
+        assert!(
+            perm.find_one(doc! {})
+                .await
+                .expect("lê")
+                .expect("tem")
+                .get(CAMPO)
+                .is_none()
+        );
+        assert!(
+            !perm
+                .list_index_names()
+                .await
+                .expect("índices")
+                .contains(&INDICE.to_owned())
+        );
+        let strikes = db
+            .collection::<Document>("strikes")
+            .find_one(doc! {})
+            .await
+            .expect("lê")
+            .expect("tem");
+        assert!(strikes.get(CAMPO).is_none(), "regra própria fica como está");
+        assert!(
+            descrever("TESTE", &db)
+                .await
+                .expect("descreve")
+                .contains("acessocasos")
+        );
+        db.drop().await.ok();
     }
 }

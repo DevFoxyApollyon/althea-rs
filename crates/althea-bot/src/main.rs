@@ -76,6 +76,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    config::avisar_opcionais(|nome| std::env::var(nome).ok());
 
     let banco = match Banco::conectar(&bot.uri_principal, bot.uri_secundaria.as_deref()).await {
         Ok(b) => b,
@@ -90,6 +91,28 @@ async fn main() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
     if argumentos.first().map(String::as_str) == Some("restaurar-backup") {
         return restaurar_backup(&banco, &argumentos[1..]).await;
+    }
+    // `althea ver-bancos` (scripts/ver-bancos.js): só lê.
+    if argumentos.first().map(String::as_str) == Some("ver-bancos") {
+        let mut ok = true;
+        for (rotulo, db) in [
+            ("PRINCIPAL", Some(banco.db_principal())),
+            ("SECUNDÁRIO", banco.db_secundario()),
+        ] {
+            let Some(db) = db else { continue };
+            match retencao::descrever(rotulo, db).await {
+                Ok(t) => print!("{t}"),
+                Err(erro) => {
+                    eprintln!("Não foi possível ler os bancos: {erro}");
+                    ok = false;
+                }
+            }
+        }
+        return if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     // `althea fazer-backup`: uma cópia do banco principal agora, no mesmo lugar e formato do
     // backup diário (GridFS `backups` do banco secundário). Para antes da troca do Node.
@@ -118,6 +141,25 @@ async fn main() -> ExitCode {
         };
     }
 
+    // Os prazos de cada coleção (retencao.rs) em segundo plano, como o Node ao ligar.
+    {
+        let principal = banco.db_principal().clone();
+        let secundario = banco.db_secundario().cloned();
+        tokio::spawn(async move {
+            let mut r = retencao::preparar_no_banco(&principal).await;
+            if r.is_ok()
+                && let Some(s) = &secundario
+            {
+                r = retencao::preparar_no_banco(s).await;
+            }
+            match r {
+                Ok(()) => tracing::info!(
+                    "Prazos de cada coleção aplicados; configurações e cadastros são permanentes."
+                ),
+                Err(erro) => tracing::error!("Não foi possível aplicar os prazos do banco: {erro}"),
+            }
+        });
+    }
     let gm = match althea_api::montar_gm(&api.ponte).await {
         Ok(g) => g,
         Err(erro) => {
