@@ -272,6 +272,15 @@ async fn ciclo(ctx: &Context, dados: &Dados) -> Result<(u32, u32), mongodb::erro
             .get_object_id("_id")
             .map(|o| o.to_hex())
             .unwrap_or_default();
+        // Memória alta: não baixa mais vídeos agora (a hospedagem mata o bot acima do limite).
+        if !crate::memoria::memoria_livre_para_trabalho_pesado(dados) {
+            tracing::warn!(
+                "Memória alta ({}): o resto do lote fica para o próximo ciclo.",
+                crate::memoria::texto_da_memoria(crate::memoria::rss_mb(dados))
+            );
+            break;
+        }
+        crate::memoria::marcar_atividade(&format!("AutoFinalizador: denúncia {id}"));
         let inicio = Instant::now();
         tracing::info!(
             denuncia = %id, acusado = %texto(&d, "acusado"), status = %texto(&d, "status").to_uppercase(),
@@ -286,6 +295,7 @@ async fn ciclo(ctx: &Context, dados: &Dados) -> Result<(u32, u32), mongodb::erro
             let espera = registrar_falha(&id);
             tracing::error!(denuncia = %id, proxima = %tempo(espera.as_millis()), "AutoFinalizador: falha ao finalizar");
         }
+        crate::memoria::marcar_atividade("");
         if i + 1 < total {
             tokio::time::sleep(PAUSA_ENTRE_ITENS).await;
         }

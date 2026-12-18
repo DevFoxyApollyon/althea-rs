@@ -86,7 +86,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `jobs/alertaGamemode.js` → `ponte/alertas.rs` (a cada minuto, com `PONTE_SAMP_ATIVA=1`; a notificação do navegador ao dono vem com o site, etapa 8)
 - [x] `jobs/autoFinalizador.js` ✅ (`auto_finalizador.rs`; Saúde do site e checagem de memória na etapa 9)
 - [ ] `jobs/avisoReivindicacao.js` ⏳
-- [ ] `jobs/backupBanco.js` ⏳
+- [x] `jobs/backupBanco.js` ✅ (`backup.rs` (mesmo formato EJSON + gzip no GridFS `backups`, 7 cópias, repetição em 10/20/40 min e aviso no Log Admin))
 - [x] `jobs/nicknamePoller.js` ✅ (`membros.rs`: reparo no início e volta a cada 5 min)
 - [x] `jobs/rankJobs.js` ✅ (`ranking_diario.rs`: ranking das 23:55 e arquivo do dia 1º)
 
@@ -135,7 +135,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/rotas/chatSala.js` ✅ (`site/chat.rs`)
 - [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
 - [x] `site/rotas/denuncias.js` ✅ (`site/denuncias.rs`, com o tempo real por SSE)
-- [ ] `site/rotas/gestao.js` ⏳
+- [x] `site/rotas/gestao.js` ✅ (`site/gestao.rs`)
 - [x] `site/rotas/identificacao.js` ✅ (`site/denuncias.rs`)
 - [x] `site/rotas/jogadores.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/motivosPonte.js` ✅ (`site/extras.rs`)
@@ -205,7 +205,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [x] `models/AcessoCaso.js` ✅
 - [x] `models/AvisoSite.js` ✅
-- [ ] `models/BatimentoBot.js` ⏳
+- [x] `models/BatimentoBot.js` ✅ (`batimento.rs`)
 - [x] `models/BloqueioBot.js` ✅ (`bloqueio.rs`)
 - [x] `models/ChatBanimento.js` ✅
 - [x] `models/ChatFixada.js` ✅
@@ -221,8 +221,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/DenunciaStaff.js` ⏳
 - [ ] `models/GlobalConfig.js` 🟡 isentos e tabela de motivos; o resto vem com a ponte
 - [x] `models/InscricaoPush.js` ✅
-- [ ] `models/LoginSite.js` ⏳
-- [ ] `models/MetaStaff.js` ⏳
+- [x] `models/LoginSite.js` ✅ (`site/sessoes.rs` e `site/gestao.rs`)
+- [x] `models/MetaStaff.js` ✅ (`site/gestao.rs`)
 - [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
 - [x] `models/NotaInterna.js` ✅
 - [x] `models/PainelHistorico.js` ✅ (gravado pelo /painel; o site lê na etapa 8)
@@ -247,13 +247,13 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Utilitários
 
 - [ ] `utils/advancedMonitoring.js` ⏳
-- [ ] `utils/agendador.js` ⏳
+- [x] `utils/agendador.js` ✅ (`agendador.rs`)
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
 - [x] `utils/arquivosTemp.js` ✅
 - [x] `utils/atualizarStatus.js` ✅ (texto conferido com o Node)
 - [x] `utils/avisoPendentesAnteriores.js` ✅ (`reivindicacao.rs`, no botão e no site)
 - [x] `utils/avisoResposta.js` ✅ (`mensagens.rs`)
-- [ ] `utils/batimento.js` ⏳
+- [x] `utils/batimento.js` ✅ (`batimento.rs` (mesmo documento `batimentobots`/`bot` e arquivo `.althea-saida`))
 - [x] `utils/commands.js` ✅ `!rank`, `!denuncia`, `!painel` e `!status`
 - [x] `utils/configCache.js` ✅ `servidor.rs` (`CacheConfig`)
 - [x] `utils/dateUtils.js` ✅ `util.rs` (falta `getWeekDates`, vem com o rank)
@@ -261,7 +261,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/denunciasTravadas.js` ✅ (`site/painel_bot.rs; o evento de tópico apagado, que faltava no Rust, agora marca a denúncia`)
 - [x] `utils/dmSegura.js` ✅ `dm.rs`
 - [ ] `utils/env.js` ⏳
-- [ ] `utils/espelhos.js` 🟡 `fecharEspelhos` e a limpeza de hora em hora (`espelhos.rs`) ✅; o resumo para o site vem com o site (etapa 8)
+- [x] `utils/espelhos.js` ✅ (`espelhos.rs`: limpeza de hora em hora, resumo e andamento para o site)
 - [x] `utils/esperas.js` ✅ `servidor.rs`
 - [ ] `utils/eventosDenuncia.js` ⏳
 - [x] `utils/exportUtils.js` ✅
@@ -270,17 +270,17 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/historicoPainel.js` ✅ (`comandos/painel.rs`; `ultimasAlteracoes` em `site/painel_bot.rs`)
 - [x] `utils/htmlFinalizador.js` ✅ (usa o mesmo HTML do botão Finalizar)
 - [ ] `utils/logger.js` ⏳
-- [ ] `utils/memoria.js` ⏳
+- [x] `utils/memoria.js` ✅ (`memoria.rs` (faixas, travamento do runtime, saída limpa acima de 2600 MB, atividade do AutoFinalizador))
 - [x] `utils/nickUtils.js` ✅ `util.rs`
 - [x] `utils/palavrasProibidas.js` ✅ listas do formulário em `validacao.rs` e do chat em `strikes.rs`
 - [x] `utils/permissoesDoBot.js` ✅ (`site/painel_bot.rs`)
 - [ ] `utils/persistencia.js` ⏳
 - [ ] `utils/primaryDb.js` ⏳
 - [ ] `utils/protecaoDoBot.js` ⏳
-- [ ] `utils/registroDeErros.js` ⏳
+- [x] `utils/registroDeErros.js` ✅ (`registro_erros.rs` (camada do `tracing` com os mesmos filtros de segredo))
 - [x] `utils/restricaoTopicos.js` ✅ (botão em `denuncia_envio.rs`, restrição em `mensagens.rs`)
 - [ ] `utils/retencaoDados.js` ⏳
-- [ ] `utils/saudeBanco.js` ⏳
+- [x] `utils/saudeBanco.js` ✅ (`saude_banco.rs` (ping a cada 15 s no lugar dos eventos do mongoose; a repetição fica com o driver))
 - [ ] `utils/secondaryDb.js` ⏳
 - [x] `utils/senhaStaff.js` → `senha.rs` (scrypt igual ao Node; o hash do Node confere no Rust)
 - [ ] `utils/smartCache.js` ⏳
@@ -295,5 +295,5 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 ### Scripts
 
 - [ ] `scripts/pacote-squarecloud.js` ⏳
-- [ ] `scripts/restaurar-backup.js` ⏳
+- [x] `scripts/restaurar-backup.js` ✅ (`althea restaurar-backup [nome] [--confirmar]` (`backup.rs`))
 - [ ] `scripts/ver-bancos.js` ⏳

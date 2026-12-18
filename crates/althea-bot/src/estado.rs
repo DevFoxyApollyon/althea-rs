@@ -19,6 +19,10 @@ pub type Contexto<'a> = poise::Context<'a, &'static Dados, Erro>;
 pub const HISTORICO_MAX: usize = 20;
 const JANELA_ERROS: Duration = Duration::from_secs(3600);
 
+/// Os fragmentos do Discord (latência para a Saúde do site).
+pub static FRAGMENTOS: std::sync::OnceLock<std::sync::Arc<poise::serenity_prelude::ShardManager>> =
+    std::sync::OnceLock::new();
+
 pub struct Dados {
     pub banco: Banco,
     pub inicio: Instant,

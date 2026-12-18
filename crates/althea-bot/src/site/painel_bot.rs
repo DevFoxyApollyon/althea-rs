@@ -485,7 +485,7 @@ async fn acesso_do_responsavel(site: &SiteEstado, u: &Usuario, guild: &str) -> R
     }
 }
 
-async fn config_crua(site: &SiteEstado, guild: u64) -> Option<Document> {
+pub(super) async fn config_crua(site: &SiteEstado, guild: u64) -> Option<Document> {
     site.dados
         .banco
         .principal("configs")

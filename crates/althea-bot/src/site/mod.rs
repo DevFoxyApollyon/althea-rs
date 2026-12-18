@@ -13,6 +13,7 @@ pub mod comum;
 pub mod denuncias;
 pub mod eventos;
 pub mod extras;
+pub mod gestao;
 pub mod interacao;
 pub mod painel_bot;
 pub mod protecao;
@@ -922,6 +923,7 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
             .merge(teste::rotas())
             .merge(chat::rotas())
             .merge(painel_bot::rotas())
+            .merge(gestao::rotas())
             .fallback(api_nao_encontrada)
             .layer(middleware::from_fn_with_state(
                 Arc::clone(&site),

@@ -47,6 +47,16 @@ impl Banco {
         })
     }
 
+    /// O banco principal inteiro (backup e Saúde).
+    pub(crate) fn db_principal(&self) -> &Database {
+        &self.principal
+    }
+
+    /// O banco secundário inteiro, se configurado.
+    pub(crate) fn db_secundario(&self) -> Option<&Database> {
+        self.secundario.as_ref()
+    }
+
     /// Tempo de um ping ao banco principal.
     pub async fn latencia(&self) -> mongodb::error::Result<Duration> {
         let inicio = Instant::now();

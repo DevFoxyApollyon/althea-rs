@@ -191,15 +191,23 @@ fn criado_em(t: &GuildChannel) -> Option<i64> {
         .map(|ts| ts.unix_timestamp() * 1000)
 }
 
-/// `limparEspelhosAbertos`. Com `so_antigos`, só os abertos há 7 dias ou mais.
-pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(usize, usize)> {
-    if RODANDO.swap(true, Ordering::SeqCst) {
-        return None;
-    }
+/// Um servidor com os tópicos ativos classificados (`classificarTopicos`).
+struct Servidor {
+    id: u64,
+    nome: String,
+    lista: Vec<GuildChannel>,
+    itens: Vec<(usize, Tipo, Option<Destino>, i64)>,
+}
+
+async fn classificar_topicos(ctx: &Context, dados: &Dados, agora: i64) -> Vec<Servidor> {
     let canais = canais_das_configs(dados).await;
-    let agora = althea_mongo::bson::DateTime::now().timestamp_millis();
-    let (mut ativos, mut fechados) = (0, 0);
+    let mut servidores = Vec::new();
     for guild in ctx.cache.guilds() {
+        let nome = ctx
+            .cache
+            .guild(guild)
+            .map(|g| g.name.clone())
+            .unwrap_or_default();
         let lista = match guild.get_active_threads(&ctx.http).await {
             Ok(l) => l.threads,
             Err(erro) => {
@@ -207,9 +215,6 @@ pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(u
                 continue;
             }
         };
-        if lista.is_empty() {
-            continue;
-        }
         let topicos: Vec<Topico> = lista
             .iter()
             .map(|t| Topico {
@@ -219,28 +224,127 @@ pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(u
                 criado_ms: criado_em(t),
             })
             .collect();
-        let ids: Vec<&str> = topicos.iter().map(|t| t.id.as_str()).collect();
-        let denuncias: Vec<Document> = match dados
-            .banco
-            .denuncias()
-            .find(doc! { "$or": [
-                { "threadId": { "$in": &ids } }, { "armazemThreadId": { "$in": &ids } },
-                { "registroThreadId": { "$in": &ids } }, { "topicoPublicoId": { "$in": &ids } },
-            ] })
-            .projection(doc! { "status": 1, "threadId": 1, "armazemThreadId": 1, "registroThreadId": 1, "topicoPublicoId": 1 })
-            .await
-        {
-            Ok(c) => c.try_collect().await.unwrap_or_default(),
-            Err(_) => vec![],
+        let denuncias: Vec<Document> = if topicos.is_empty() {
+            vec![]
+        } else {
+            let ids: Vec<&str> = topicos.iter().map(|t| t.id.as_str()).collect();
+            match dados
+                .banco
+                .denuncias()
+                .find(doc! { "$or": [
+                    { "threadId": { "$in": &ids } }, { "armazemThreadId": { "$in": &ids } },
+                    { "registroThreadId": { "$in": &ids } }, { "topicoPublicoId": { "$in": &ids } },
+                ] })
+                .projection(doc! { "status": 1, "threadId": 1, "armazemThreadId": 1, "registroThreadId": 1, "topicoPublicoId": 1 })
+                .await
+            {
+                Ok(c) => c.try_collect().await.unwrap_or_default(),
+                Err(_) => vec![],
+            }
         };
         let itens = classificar(&topicos, &denuncias, &canais, agora);
-        ativos += itens.len();
-        for (i, tipo, destino, idade) in itens {
-            let Some(destino) = destino else { continue };
-            if so_antigos && idade < IDADE_MAXIMA_MS {
-                continue;
-            }
-            let t = &lista[i];
+        servidores.push(Servidor {
+            id: guild.get(),
+            nome,
+            lista,
+            itens,
+        });
+    }
+    servidores
+}
+
+/// Andamento da limpeza (para o site).
+#[derive(Clone, Default)]
+struct Limpeza {
+    fechados: usize,
+    previstos: usize,
+    terminou_em: Option<i64>,
+}
+
+static LIMPEZA: std::sync::Mutex<Limpeza> = std::sync::Mutex::new(Limpeza {
+    fechados: 0,
+    previstos: 0,
+    terminou_em: None,
+});
+static RESUMO: std::sync::Mutex<Option<(i64, serde_json::Value)>> = std::sync::Mutex::new(None);
+const LIMITE_DE_TOPICOS_ATIVOS: usize = 1000;
+
+fn limpeza() -> std::sync::MutexGuard<'static, Limpeza> {
+    LIMPEZA.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Está limpando agora?
+pub fn limpeza_rodando() -> bool {
+    RODANDO.load(Ordering::SeqCst)
+}
+
+fn limpeza_json() -> serde_json::Value {
+    let l = limpeza().clone();
+    serde_json::json!({
+        "rodando": limpeza_rodando(), "fechados": l.fechados, "previstos": l.previstos,
+        "terminouEm": l.terminou_em.map(crate::site::data_iso),
+    })
+}
+
+/// `resumoDosTopicos`: quantos tópicos ativos cada servidor tem e quantos a
+/// limpeza fecharia. Guardado por um minuto.
+pub async fn resumo_dos_topicos(ctx: &Context, dados: &Dados, forcar: bool) -> serde_json::Value {
+    let agora = althea_mongo::bson::DateTime::now().timestamp_millis();
+    if !forcar
+        && let Some((em, v)) = RESUMO.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        && agora - em < 60_000
+    {
+        let mut v = v;
+        v["limpeza"] = limpeza_json();
+        return v;
+    }
+    let mut servidores: Vec<serde_json::Value> = classificar_topicos(ctx, dados, agora)
+        .await
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "id": s.id.to_string(), "nome": s.nome, "ativos": s.lista.len(), "limite": LIMITE_DE_TOPICOS_ATIVOS,
+                "deDenuncias": s.itens.iter().filter(|i| i.1 != Tipo::Outro).count(),
+                "antigos": s.itens.iter().filter(|i| i.2.is_some() && i.3 >= IDADE_MAXIMA_MS).count(),
+                "deOutrosCanais": s.itens.iter().filter(|i| i.1 == Tipo::Outro).count(),
+            })
+        })
+        .collect();
+    servidores.sort_by_key(|s| std::cmp::Reverse(s["ativos"].as_u64().unwrap_or(0)));
+    let v = serde_json::json!({ "servidores": servidores, "conferidoEm": crate::site::data_iso(agora) });
+    *RESUMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((agora, v.clone()));
+    let mut v = v;
+    v["limpeza"] = limpeza_json();
+    v
+}
+
+/// `limparEspelhosAbertos`. Com `so_antigos`, só os abertos há 7 dias ou mais.
+pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(usize, usize)> {
+    if RODANDO.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    {
+        let mut l = limpeza();
+        l.fechados = 0;
+        l.previstos = 0;
+    }
+    let agora = althea_mongo::bson::DateTime::now().timestamp_millis();
+    let servidores = classificar_topicos(ctx, dados, agora).await;
+    let a_fechar = |s: &Servidor| -> Vec<(usize, Tipo, Destino)> {
+        s.itens
+            .iter()
+            .filter_map(|&(i, tipo, destino, idade)| {
+                destino
+                    .filter(|_| !so_antigos || idade >= IDADE_MAXIMA_MS)
+                    .map(|d| (i, tipo, d))
+            })
+            .collect()
+    };
+    limpeza().previstos = servidores.iter().map(|s| a_fechar(s).len()).sum();
+    let (mut ativos, mut fechados) = (0, 0);
+    for servidor in &servidores {
+        for (i, tipo, destino) in a_fechar(servidor) {
+            let t = &servidor.lista[i];
             let ok = if tipo == Tipo::Outro {
                 t.id.edit_thread(
                     &ctx.http,
@@ -270,12 +374,16 @@ pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(u
             };
             if ok {
                 fechados += 1;
+                limpeza().fechados += 1;
             } else {
                 tracing::warn!(topico = %t.id, nome = %t.name, "[Espelhos] Não foi possível fechar o tópico");
             }
             tokio::time::sleep(PAUSA_ENTRE_TOPICOS).await;
         }
+        ativos += servidor.itens.len();
     }
+    *RESUMO.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    limpeza().terminou_em = Some(althea_mongo::bson::DateTime::now().timestamp_millis());
     RODANDO.store(false, Ordering::SeqCst);
     Some((ativos, fechados))
 }
@@ -284,17 +392,22 @@ pub async fn limpar(ctx: &Context, dados: &Dados, so_antigos: bool) -> Option<(u
 pub fn iniciar(ctx: Context, dados: &'static Dados) {
     static INICIADO: std::sync::Once = std::sync::Once::new();
     INICIADO.call_once(|| {
-        tokio::spawn(async move {
-            tokio::time::sleep(ESPERA_INICIAL).await;
-            loop {
-                if let Some((ativos, fechados)) = limpar(&ctx, dados, false).await
-                    && fechados > 0
-                {
-                    tracing::info!("[Espelhos] {fechados} de {ativos} tópico(s) fechado(s).");
+        crate::agendador::agendar(
+            "limpezaEspelhos",
+            INTERVALO,
+            Some(ESPERA_INICIAL),
+            move || {
+                let ctx = ctx.clone();
+                async move {
+                    if let Some((ativos, fechados)) = limpar(&ctx, dados, false).await
+                        && fechados > 0
+                    {
+                        tracing::info!("[Espelhos] {fechados} de {ativos} tópico(s) fechado(s).");
+                    }
+                    Ok(())
                 }
-                tokio::time::sleep(INTERVALO).await;
-            }
-        });
+            },
+        );
     });
 }
 

@@ -22,6 +22,12 @@ pub struct PausaDeDms {
 }
 
 impl PausaDeDms {
+    /// Até quando as DMs estão pausadas (ms), se estão.
+    pub fn pausada_ate(&self) -> Option<i64> {
+        let ate = self.ate_ms.load(Ordering::Relaxed);
+        (ate > agora_ms()).then_some(ate)
+    }
+
     pub fn pausada(&self) -> bool {
         self.pausada_em(agora_ms())
     }

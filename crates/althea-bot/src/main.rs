@@ -5,9 +5,12 @@
 // O documento da denúncia tem muitos campos para o `doc!`.
 #![recursion_limit = "256"]
 
+mod agendador;
 mod apagadas;
 mod auto_finalizador;
+mod backup;
 mod banco;
+mod batimento;
 mod bloqueio;
 mod comandos;
 mod config;
@@ -17,6 +20,7 @@ mod estado;
 mod formulario;
 mod isentos;
 mod membros;
+mod memoria;
 mod mensagens;
 mod motivos;
 #[allow(
@@ -25,8 +29,10 @@ mod motivos;
 )]
 mod ponte;
 mod ranking_diario;
+mod registro_erros;
 mod reivindicacao;
 mod retencao;
+mod saude_banco;
 #[allow(
     dead_code,
     reason = "etapa 7 em andamento: /desbanir, /tempban e /ponte usam o resto"
@@ -42,7 +48,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use althea_api::{VERSAO, logs};
+use althea_api::VERSAO;
 use poise::serenity_prelude as serenity;
 
 use crate::banco::Banco;
@@ -60,7 +66,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    logs::iniciar(api.formato_log);
+    registro_erros::iniciar_logs(api.formato_log);
     let bot = match ConfigBot::do_ambiente() {
         Ok(c) => c,
         Err(erro) => {
@@ -77,6 +83,12 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(secundario = bot.uri_secundaria.is_some(), "banco conectado");
+
+    // `althea restaurar-backup [nome] [--confirmar]` (scripts/restaurar-backup.js).
+    let argumentos: Vec<String> = std::env::args().skip(1).collect();
+    if argumentos.first().map(String::as_str) == Some("restaurar-backup") {
+        return restaurar_backup(&banco, &argumentos[1..]).await;
+    }
 
     let gm = match althea_api::montar_gm(&api.ponte).await {
         Ok(g) => g,
@@ -168,6 +180,7 @@ async fn main() -> ExitCode {
         }
     };
     let fragmentos = cliente.shard_manager.clone();
+    let _ = estado::FRAGMENTOS.set(fragmentos.clone());
 
     let config_site = match site::ler_config(|n| std::env::var(n).ok()) {
         Ok(Some(c)) => {
@@ -215,11 +228,45 @@ async fn main() -> ExitCode {
             }
         }
         () = sinal_de_parada() => {
-            tracing::info!("parando o bot");
+            // A marca vai para o arquivo na hora: se a hospedagem encerrar logo
+            // depois do sinal, o reinício não conta como queda.
+            batimento::marcar_saida_local("SIGTERM");
+            tracing::warn!("Sinal recebido. Encerrando bot com segurança...");
+            batimento::registrar_saida(dados, "SIGTERM").await;
+            agendador::parar_todos();
             fragmentos.shutdown_all().await;
+        }
+        () = memoria::pedido_de_saida() => {
+            batimento::registrar_saida(dados, "memória alta").await;
+            agendador::parar_todos();
+            fragmentos.shutdown_all().await;
+            return ExitCode::FAILURE;
         }
     }
     ExitCode::SUCCESS
+}
+
+async fn restaurar_backup(banco: &Banco, argumentos: &[String]) -> ExitCode {
+    let Some(secundario) = banco.db_secundario() else {
+        eprintln!("Não foi possível restaurar: SECONDARY_DB_URI não definido.");
+        return ExitCode::FAILURE;
+    };
+    let nome = argumentos
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .map(String::as_str);
+    let confirmar = argumentos.iter().any(|a| a == "--confirmar");
+    let principal = confirmar.then(|| banco.db_principal());
+    match backup::restaurar(principal, secundario, nome).await {
+        Ok(texto) => {
+            println!("{texto}");
+            ExitCode::SUCCESS
+        }
+        Err(erro) => {
+            eprintln!("Não foi possível restaurar: {erro}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `ALTHEA_SITE_DIR`, ou `web/public` ao lado de onde o app roda.
@@ -292,6 +339,10 @@ async fn eventos(
             ponte::incertos::iniciar(ctx.clone(), dados);
             ponte::alertas::iniciar(ctx.clone(), dados);
             ponte::punicao::arrumar_ao_ligar(ctx.clone(), dados);
+            backup::iniciar(ctx.clone(), dados);
+            saude_banco::iniciar(ctx.clone(), dados);
+            memoria::iniciar(dados);
+            batimento::iniciar(dados);
             let guilds = &data_about_bot.guilds;
             tracing::info!(
                 bot = %data_about_bot.user.name,
