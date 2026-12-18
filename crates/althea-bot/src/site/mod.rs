@@ -8,6 +8,7 @@
 pub mod acesso;
 pub mod acesso_admin;
 pub mod categorias;
+pub mod chat;
 pub mod comum;
 pub mod denuncias;
 pub mod eventos;
@@ -18,6 +19,7 @@ pub mod push;
 pub mod sessao;
 pub mod sessoes;
 pub mod staff;
+pub mod teste;
 #[cfg(test)]
 mod testes_http;
 
@@ -206,6 +208,7 @@ pub fn iniciar(site: &SiteEstado) {
     tokio::spawn(async move { s.sessoes.carregar(s.dados).await });
     eventos::iniciar(site.dados);
     push::iniciar(site.dados);
+    chat::iniciar(site.dados);
     let p = Arc::clone(&site.protecao);
     tokio::spawn(async move {
         let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(5 * 60));
@@ -304,6 +307,20 @@ pub struct Sid(pub Option<String>);
 pub struct Ip(pub String);
 
 /// `Date` no JSON do Express: `2024-01-01T00:00:00.000Z`.
+/// `new Date(texto)` para datas ISO (com ou sem hora). Inválida: `None`.
+pub fn ler_data_iso(t: &str) -> Option<i64> {
+    let t = t.trim();
+    if let Ok(d) = althea_mongo::bson::DateTime::parse_rfc3339_str(t) {
+        return Some(d.timestamp_millis());
+    }
+    if t.len() == 10 {
+        return althea_mongo::bson::DateTime::parse_rfc3339_str(format!("{t}T00:00:00Z"))
+            .ok()
+            .map(|d| d.timestamp_millis());
+    }
+    None
+}
+
 pub fn data_iso(ms: i64) -> String {
     let dias = ms.div_euclid(86_400_000);
     let resto = ms.rem_euclid(86_400_000);
@@ -901,6 +918,8 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
             .merge(denuncias::rotas())
             .merge(staff::rotas())
             .merge(extras::rotas())
+            .merge(teste::rotas())
+            .merge(chat::rotas())
             .fallback(api_nao_encontrada)
             .layer(middleware::from_fn_with_state(
                 Arc::clone(&site),

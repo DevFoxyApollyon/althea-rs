@@ -131,8 +131,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/push.js` ✅ (`site/push.rs, Web Push com as mesmas chaves VAPID; cifra conferida com o exemplo da RFC 8291`)
 - [ ] `site/rotas.js` 🟡 (`site/mod.rs`: guarda da `/api` e 404); faltam as rotas de cada assunto e `garantirConfigDoSite`
 - [x] `site/rotas/avisos.js` ✅ (`site/extras.rs`)
-- [ ] `site/rotas/chat.js` ⏳
-- [ ] `site/rotas/chatSala.js` ⏳
+- [x] `site/rotas/chat.js` ✅ (`site/chat.rs, anexos no GridFS chatArquivos com pedidos por trecho`)
+- [x] `site/rotas/chatSala.js` ✅ (`site/chat.rs`)
 - [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
 - [x] `site/rotas/denuncias.js` ✅ (`site/denuncias.rs`, com o tempo real por SSE)
 - [ ] `site/rotas/gestao.js` ⏳
@@ -143,7 +143,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/rotas/rascunho.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/staff.js` ✅ (`site/staff.rs`)
 - [x] `site/rotas/sugestoes.js` ✅ (`site/extras.rs`)
-- [ ] `site/rotas/teste.js` ⏳
+- [x] `site/rotas/teste.js` ✅ (`site/teste.rs`)
 - [x] `site/servidor.js` ✅ (`site/mod.rs`; o push do IP novo vem com `site/push.js`)
 - [x] `site/sessao.js` ✅ (`site/sessao.rs`, cookie conferido com um token do Node)
 - [x] `site/sessoes.js` ✅ (`site/sessoes.rs`; o aviso por push do IP novo vem com o push)
@@ -207,12 +207,12 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `models/AvisoSite.js` ✅
 - [ ] `models/BatimentoBot.js` ⏳
 - [x] `models/BloqueioBot.js` ✅ (`bloqueio.rs`)
-- [ ] `models/ChatBanimento.js` ⏳
-- [ ] `models/ChatFixada.js` ⏳
-- [ ] `models/ChatMensagem.js` ⏳
-- [ ] `models/ChatModeracao.js` ⏳
-- [ ] `models/ChatSala.js` ⏳
-- [ ] `models/ChatSinalizacao.js` ⏳
+- [x] `models/ChatBanimento.js` ✅
+- [x] `models/ChatFixada.js` ✅
+- [x] `models/ChatMensagem.js` ✅
+- [x] `models/ChatModeracao.js` ✅
+- [x] `models/ChatSala.js` ✅
+- [x] `models/ChatSinalizacao.js` ✅
 - [x] `models/ChavePush.js` ✅
 - [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
 - [x] `models/ConfigSite.js` ✅
@@ -240,8 +240,8 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/StaffProfile.js` 🟡 nota da avaliação ✅ (mesmo upsert); resto na etapa 5
 - [x] `models/Strike.js` ✅ (`strikes.rs`)
 - [x] `models/Sugestao.js` ✅
-- [ ] `models/TesteResposta.js` ⏳
-- [ ] `models/TesteStaff.js` ⏳
+- [x] `models/TesteResposta.js` ✅
+- [x] `models/TesteStaff.js` ✅
 - [ ] `models/Usuario.js` 🟡 leitura da conta em `banco.rs`
 
 ### Utilitários

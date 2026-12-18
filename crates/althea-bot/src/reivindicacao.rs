@@ -292,7 +292,6 @@ pub async fn pendencias_de_teste(
     Ok(p)
 }
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 /// `esquecerPendencias`.
 pub fn esquecer_pendencias(guild: &str, usuario: Option<&str>) {
     let mut t = GUARDADAS.lock().unwrap_or_else(|e| e.into_inner());
