@@ -91,6 +91,32 @@ async fn main() -> ExitCode {
     if argumentos.first().map(String::as_str) == Some("restaurar-backup") {
         return restaurar_backup(&banco, &argumentos[1..]).await;
     }
+    // `althea fazer-backup`: uma cópia do banco principal agora, no mesmo lugar e formato do
+    // backup diário (GridFS `backups` do banco secundário). Para antes da troca do Node.
+    if argumentos.first().map(String::as_str) == Some("fazer-backup") {
+        let dados = Dados::new(banco, None, None);
+        return match backup::fazer_backup(&dados).await {
+            Some(backup::Ultimo {
+                nome: Some(nome),
+                tamanho,
+                ..
+            }) => {
+                println!("Backup salvo: {nome} ({} KB).", tamanho.unwrap_or(0) / 1024);
+                ExitCode::SUCCESS
+            }
+            Some(u) => {
+                eprintln!(
+                    "Backup falhou: {}",
+                    u.erro.unwrap_or_else(|| "erro desconhecido".into())
+                );
+                ExitCode::FAILURE
+            }
+            None => {
+                eprintln!("Backup não feito: SECONDARY_DB_URI não definido.");
+                ExitCode::FAILURE
+            }
+        };
+    }
 
     let gm = match althea_api::montar_gm(&api.ponte).await {
         Ok(g) => g,

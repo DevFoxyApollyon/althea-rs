@@ -9,8 +9,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 1. Cada arquivo do Node só é marcado ✅ quando a versão em Rust faz o mesmo, com teste.
 2. O bot em Rust roda com um **token de bot de teste** num servidor de teste até a troca.
    Com o token de produção ao mesmo tempo que o Node, os dois responderiam a cada botão.
-3. Comandos de barra só são registrados com `ALTHEA_REGISTRAR_COMANDOS=1`: registrar com o
-   token de produção apaga os comandos do bot antigo.
+3. Comandos de barra só são registrados com `ALTHEA_REGISTRAR_COMANDOS=1`. O registro cria ou edita servidor por servidor e nunca apaga; mesmo assim, com o token de produção é decisão do dono (passo 6 de `docs/TROCA_SQUARECLOUD.md`).
 4. A troca na Square Cloud é o último passo: desliga o app antigo, sobe o zip do Rust no lugar,
    e o antigo fica guardado para voltar se precisar.
 
@@ -26,8 +25,8 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
 | 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | ✅ 8a–8f: base do site, acesso, denúncias, staff, Ao vivo por SSE, chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` da ponte (menos a troca da chave mestra pelo painel) |
-| 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
-| 10 | Troca na Square Cloud | uma semana sem diferença |
+| 9 | Operação: backup, batimento, memória, retenção, saúde do banco | ✅ agendador, memória, batimento, backup diário (e `althea fazer-backup`), saúde do banco, registro de erros, aviso de reivindicação, PC fora da ponte e registro dos comandos por servidor |
+| 10 | Troca na Square Cloud | 🟡 preparada, não feita: `scripts/pacote-bot.ps1` e o passo a passo em `docs/TROCA_SQUARECLOUD.md` (backup, parar o Node, subir, conferir, voltar). Pronto quando: uma semana sem diferença, com autorização do dono |
 
 ## Como testar o app único
 
@@ -294,6 +293,6 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Scripts
 
-- [ ] `scripts/pacote-squarecloud.js` ⏳
+- [x] `scripts/pacote-squarecloud.js` ✅ (`scripts/pacote-bot.ps1`: zip do bot com `squarecloud.app` próprio e o `.env` da hospedagem, sem registrar comandos)
 - [x] `scripts/restaurar-backup.js` ✅ (`althea restaurar-backup [nome] [--confirmar]` (`backup.rs`))
 - [ ] `scripts/ver-bancos.js` ⏳

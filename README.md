@@ -85,6 +85,17 @@ Gera `althea-rs-squarecloud.zip` sem `target/` e com o mesmo `.env` do bot (`..\
 não compartilhe. Depois de subir, ligue no `.env` do bot `PONTE_GM_RUST_URL` com o endereço
 que o script mostra e, para começar por uma gamemode, `PONTE_GM_RUST_CONEXOES`.
 
+### Bot inteiro (troca do Node)
+
+```powershell
+.\scripts\pacote-bot.ps1
+```
+
+Gera `althea-bot-squarecloud.zip`: o `althea-bot` inteiro (Discord, site, `/admin`, jobs e API),
+com `squarecloud.app` próprio (3000 MB, subdomínio `althea-denuncias`) e o `.env` do Node ajustado
+para a hospedagem, sem registrar comandos. Só monta o zip. A troca segue
+[`docs/TROCA_SQUARECLOUD.md`](docs/TROCA_SQUARECLOUD.md), com autorização do dono.
+
 ## Docker
 
 ```powershell
