@@ -36,6 +36,12 @@ rand = "0.10.5"
 althea-cifra = { version = "0.1.0", path = "../althea-cifra" }
 hex = "0.4.3"
 sha2 = "0.11.0"
+base64 = "0.23.1"
+hmac = "0.13.0"
+subtle = "2.6.1"
+serde.workspace = true
+tower.workspace = true
+tower-http.workspace = true
 
 [lints]
 workspace = true

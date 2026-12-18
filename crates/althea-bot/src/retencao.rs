@@ -52,7 +52,7 @@ const PRAZOS_EM_DIAS: &[(&str, i64)] = &[
 ];
 
 /// Dias desde 1970-01-01 para (ano, mês, dia) e o contrário (algoritmo de Howard Hinnant).
-fn civil(dias: i64) -> (i64, i64, i64) {
+pub(crate) fn civil(dias: i64) -> (i64, i64, i64) {
     let z = dias + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;

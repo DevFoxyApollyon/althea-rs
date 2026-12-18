@@ -54,10 +54,7 @@ pub fn app(gm: Option<Arc<gm::EstadoGm>>) -> Router {
 /// Igual a [`app`], e com `site` serve as telas do site (HTML, JS, CSS) dessa pasta para o
 /// que não for rota da API. É assim que o app único (`althea-bot`) serve o site de hoje.
 pub fn app_com_site(gm: Option<Arc<gm::EstadoGm>>, site: Option<&Path>) -> Router {
-    let mut rotas = Router::new().route("/saude", get(saude));
-    if let Some(estado) = gm {
-        rotas = rotas.nest("/ponte/gm/v1", gm::rotas(estado));
-    }
+    let rotas = rotas_api(gm);
     let rotas = match site {
         Some(pasta) => rotas.fallback_service(
             ServeDir::new(pasta)
@@ -66,13 +63,27 @@ pub fn app_com_site(gm: Option<Arc<gm::EstadoGm>>, site: Option<&Path>) -> Route
         ),
         None => rotas.fallback(nao_encontrada),
     };
+    rotas.layer(TraceLayer::new_for_http())
+}
+
+/// Só a saúde e a API da gamemode, com os limites delas (corpo e prazo), sem rota para o
+/// resto: o app único (`althea-bot`) junta estas rotas às do site.
+pub fn rotas_api(gm: Option<Arc<gm::EstadoGm>>) -> Router {
+    let mut rotas = Router::new().route("/saude", get(saude));
+    if let Some(estado) = gm {
+        rotas = rotas.nest("/ponte/gm/v1", gm::rotas(estado));
+    }
     rotas
         .layer(RequestBodyLimitLayer::new(LIMITE_CORPO))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             PRAZO_PEDIDO,
         ))
-        .layer(TraceLayer::new_for_http())
+}
+
+/// Registro de cada pedido no log (o mesmo do [`app`]).
+pub fn com_rastreio(rotas: Router) -> Router {
+    rotas.layer(TraceLayer::new_for_http())
 }
 
 /// Estado da API da gamemode a partir da configuração: só com `SECONDARY_DB_URI` e

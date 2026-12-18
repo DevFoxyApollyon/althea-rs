@@ -32,6 +32,7 @@ mod retencao;
 )]
 mod senha;
 mod servidor;
+mod site;
 mod strikes;
 mod util;
 mod validacao;
@@ -40,7 +41,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use althea_api::{VERSAO, app_com_site, logs};
+use althea_api::{VERSAO, logs};
 use poise::serenity_prelude as serenity;
 
 use crate::banco::Banco;
@@ -83,8 +84,8 @@ async fn main() -> ExitCode {
             None
         }
     };
-    let site = pasta_do_site();
-    match &site {
+    let pasta = pasta_do_site();
+    match &pasta {
         Some(p) => tracing::info!(pasta = %p.display(), "site servido pelo Rust"),
         None => tracing::warn!("pasta do site não encontrada (web/public): só a API responde"),
     }
@@ -96,7 +97,6 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(endereco = %api.endereco, "site e API no ar");
-    let servidor = axum::serve(ouvinte, app_com_site(gm, site.as_deref()));
 
     let dados: &'static Dados = Box::leak(Box::new(Dados::new(
         banco,
@@ -167,6 +167,36 @@ async fn main() -> ExitCode {
         }
     };
     let fragmentos = cliente.shard_manager.clone();
+
+    let config_site = match site::ler_config(|n| std::env::var(n).ok()) {
+        Ok(Some(c)) => {
+            tracing::info!(origem = %c.origem, "site ligado (login pelo Discord)");
+            Some(c)
+        }
+        Ok(None) => {
+            tracing::info!(
+                "Site desligado (defina SITE_URL, CLIENT_SECRET e SESSION_SECRET para ligar)."
+            );
+            None
+        }
+        Err(faltando) => {
+            tracing::warn!("Site desligado. Faltam no .env: {}.", faltando.join(", "));
+            None
+        }
+    };
+    let estado_site = std::sync::Arc::new(site::Site::new(
+        config_site,
+        dados,
+        cliente.cache.clone(),
+        cliente.http.clone(),
+        pasta,
+    ));
+    site::iniciar(&estado_site);
+    let app = althea_api::com_rastreio(site::app(estado_site, althea_api::rotas_api(gm)));
+    let servidor = axum::serve(
+        ouvinte,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    );
 
     // Como no Node: se o login no Discord falha, o site e a API continuam no ar.
     let bot_rodando = async move {

@@ -25,7 +25,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
-| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | todas as telas funcionando |
+| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | 🟡 8a: base do site (cabeçalhos de segurança, cookie de sessão igual ao do Node, login pelo Discord, sair, proteção contra enxurrada, origem, limites, bloqueado, `/api/site`, `/api/sessoes`, telas com endereço por versão). Falta o resto das rotas `/api`, Ao vivo, push e `/admin` |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
 
@@ -37,7 +37,7 @@ Com um **bot de teste** (outro aplicativo no Discord Developer Portal, num servi
 $env:DISCORD_TOKEN = '<token do bot de teste>'; $env:GUILD_ID = '<id do servidor de teste>'; $env:ALTHEA_REGISTRAR_COMANDOS = '1'; cargo run -p althea-bot
 ```
 
-O site abre em `http://localhost:8080` (as telas aparecem; as rotas `/api` ainda são do Node).
+O site abre em `http://localhost:8080`. Com `SITE_URL`, `CLIENT_ID`, `CLIENT_SECRET` e `SESSION_SECRET` no .env, o login pelo Discord e as sessões são do Rust; as outras rotas `/api` ainda são do Node.
 Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemode): o
 `squarecloud.app` só passa para o `althea` na etapa 10.
 
@@ -127,13 +127,13 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `site/ponte/repasseGm.js` ⏳
 - [ ] `site/previa.js` ⏳
 - [ ] `site/previaAdmin.js` ⏳
-- [ ] `site/protecao.js` ⏳
+- [x] `site/protecao.js` ✅ (`site/protecao.rs`)
 - [ ] `site/push.js` ⏳
-- [ ] `site/rotas.js` ⏳
+- [ ] `site/rotas.js` 🟡 (`site/mod.rs`: guarda da `/api` e 404); faltam as rotas de cada assunto e `garantirConfigDoSite`
 - [ ] `site/rotas/avisos.js` ⏳
 - [ ] `site/rotas/chat.js` ⏳
 - [ ] `site/rotas/chatSala.js` ⏳
-- [ ] `site/rotas/comum.js` ⏳
+- [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
 - [ ] `site/rotas/denuncias.js` ⏳
 - [ ] `site/rotas/gestao.js` ⏳
 - [ ] `site/rotas/identificacao.js` ⏳
@@ -144,9 +144,9 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `site/rotas/staff.js` ⏳
 - [ ] `site/rotas/sugestoes.js` ⏳
 - [ ] `site/rotas/teste.js` ⏳
-- [ ] `site/servidor.js` ⏳
-- [ ] `site/sessao.js` ⏳
-- [ ] `site/sessoes.js` ⏳
+- [x] `site/servidor.js` ✅ (`site/mod.rs`; o push do IP novo vem com `site/push.js`)
+- [x] `site/sessao.js` ✅ (`site/sessao.rs`, cookie conferido com um token do Node)
+- [x] `site/sessoes.js` ✅ (`site/sessoes.rs`; o aviso por push do IP novo vem com o push)
 
 ### Site: telas (copiadas como estão)
 
