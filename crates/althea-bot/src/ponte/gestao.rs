@@ -104,7 +104,7 @@ fn ultimos4(texto: &str) -> String {
 }
 
 /// `criarCodigo`: o texto do código só existe no retorno.
-async fn criar_codigo(
+pub(crate) async fn criar_codigo(
     dados: &Dados,
     criado_por: u64,
     validade_dias: Option<i64>,

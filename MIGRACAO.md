@@ -25,7 +25,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
-| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | 🟡 8a: base do site (cabeçalhos de segurança, cookie de sessão igual ao do Node, login pelo Discord, sair, proteção contra enxurrada, origem, limites, bloqueado, `/api/site`, `/api/sessoes`, telas com endereço por versão). 8b: acesso, categorias, denúncias (listas, caso, mensagens, arquivos, abrir, avaliar, identificar), staff (ações, finalizar, notas, números, auditoria, ranking), Ao vivo e tempo real por SSE (change streams: precisa de replica set, como o Atlas). Falta: chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` |
+| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | ✅ 8a–8f: base do site, acesso, denúncias, staff, Ao vivo por SSE, chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` da ponte (menos a troca da chave mestra pelo painel) |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
 
@@ -92,27 +92,27 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Serviços (ponte com o jogo, ranking, bloqueio)
 
-- [ ] `services/bloqueioBot.js` 🟡 (`bloqueio.rs`: barra comandos, botões e formulários, e bloqueia quem tira o dono; a lista na tela vem com o site, etapa 8)
+- [x] `services/bloqueioBot.js` ✅ (`bloqueio.rs`: barra comandos, botões e formulários, bloqueia quem tira o dono; lista, bloquear e desbloquear pelo `/admin`)
 - [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`, `voltarParaCadeiaStaff`, `reclassificarFila`, `refazerSemJogador` e `fecharBansJaSetados` (ao ligar)
 - [x] `services/ponteSamp/acessoAdmin.js` ✅ (`site/acesso_admin.rs`)
 - [x] `services/ponteSamp/alertasGm.js` → `ponte/alertas.rs` (selo, IP bloqueado e devoluções chegam pelos eventos da API)
 - [x] `services/ponteSamp/aoVivo.js` ✅ (`site/eventos.rs`, avisos pelos change streams do MongoDB)
 - [x] `services/ponteSamp/avisoOrganizacao.js` ✅ `ponte/organizacao.rs` e `ponte/aviso.rs` (`punicaoLegivel` em `motivos.rs`)
-- [ ] `services/ponteSamp/chaveMestra.js` ⏳
+- [ ] `services/ponteSamp/chaveMestra.js` 🟡 ler a chave e a impressão (`/admin/api/chave`); a troca com recifragem e gravação no `.env` não foi portada (precisa de autorização do dono)
 - [x] `services/ponteSamp/cifra.js` ✅ althea-cifra
 - [x] `services/ponteSamp/conexoesGm.js` ✅ (`ponte/gestao.rs`)
 - [ ] `services/ponteSamp/constantes.js` 🟡 tabela padrão de motivos em `motivos.rs`; o resto vem com a ponte
 - [x] `services/ponteSamp/desbanirGm.js` → `ponte/desbanir.rs`
 - [ ] `services/ponteSamp/discordGm.js` 🟡 `ponte/gm.rs` (embed e pedido, conferidos com o Node) e `ponte/punicao.rs` (postar, atualizar, `enviarAoJogo`, `nicksConhecidos`); Enviar, Cancelar, Sem ir ao jogo e sugestão em `ponte/botoes.rs`, Editar e Cadastrar motivo em `ponte/editar.rs`
 - [ ] `services/ponteSamp/eventosGm.js` 🟡 `ponte/eventos.rs` (liga com `PONTE_SAMP_ATIVA=1`; no Rust não há repasse, o bot sempre processa): entregues e resultado; alertas em `ponte/alertas.rs`. Nunca rodar junto com o worker do Node no mesmo banco
-- [ ] `services/ponteSamp/gestao.js` 🟡 (`ponte/gestao.rs` e `ponte/punicao.rs`); `desativarGuild` vem com o site (etapa 8)
+- [x] `services/ponteSamp/gestao.js` ✅ (`ponte/gestao.rs` e `ponte/punicao.rs`; `desativarGuild` e `limparFila` em `site/ponte_admin.rs`)
 - [x] `services/ponteSamp/incertosGm.js` → `ponte/incertos.rs` (job de 30 s, liga com `PONTE_SAMP_ATIVA=1`)
 - [ ] `services/ponteSamp/limpezaPc.js` 🟡 (`ponte/limpeza_pc.rs`: devolve à gamemode o que o PC estava aplicando e posta os embeds que faltam; a parte que APAGA dados do PC não foi portada (o Node já apagou; apagar no Rust precisa de autorização))
 - [x] `services/ponteSamp/motivos.js` ✅ `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; `tabelaParaTexto` e `textoParaTabela` em `ponte/gestao.rs`
 - [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos (althea-api); `fecharPunicaoSePronta`, `descreverComando` e `explicarCodigo` no bot; `depoisDoResultado`, `garantirEfeitos` e `registrarAplicada` em `ponte/eventos.rs`; `marcarIncertos`, `reenviarSozinho`, `gamemodeSemResponder` em `ponte/incertos.rs`
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
 - [x] `services/ponteSamp/seguranca.js` ✅ (`ponte/gestao.rs`)
-- [ ] `services/ponteSamp/trocaDeBan.js` 🟡 `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas; o ciclo de 30 s roda em `ponte/incertos.rs`; `corrigirBanSomado` é do site (etapa 8)
+- [x] `services/ponteSamp/trocaDeBan.js` ✅ `ponte/troca.rs`: juntar motivos, ban ativo, preparar e liberar trocas e `corrigirBanSomado`; o ciclo de 30 s roda em `ponte/incertos.rs`
 - [ ] `services/ponteSamp/validacao.js` 🟡 `separarContas`, `classificarMotivo` `validarAlvos` (`ponte/editar.rs`) e `validarTabela` (`motivos.rs`) feitos
 - [x] `services/rankService.js` ✅
 
@@ -122,14 +122,14 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/categorias.js` ✅ (`site/categorias.rs`)
 - [x] `site/configSite.js` ✅ (`site/categorias.rs`)
 - [x] `site/interacaoSite.js` ✅ (`site/interacao.rs` e `Resposta::do_site`: o site chama as mesmas funções dos botões)
-- [ ] `site/ponte/admin.js` ⏳
+- [x] `site/ponte/admin.js` ✅ (`site/ponte_admin.rs`: 404 para quem não foi liberado, limite de 120/min, token CSRF, só o dono para mudar; teste de ponta a ponta em `testes_http.rs`). A troca da chave mestra pelo painel responde 409: no Rust a chave é lida ao ligar (precisa de autorização para mudar o `.env`)
 - [x] `site/ponte/apiGamemode.js` ✅ API da gamemode (althea-api)
-- [ ] `site/ponte/repasseGm.js` ⏳
-- [ ] `site/previa.js` ⏳
-- [ ] `site/previaAdmin.js` ⏳
+- [x] `site/ponte/repasseGm.js` ✅ não se aplica: no Rust a própria `althea-api` atende a gamemode, não há o que repassar
+- [x] `site/previa.js` ✅ não se aplica: prévia de desenvolvimento do Node (dados de exemplo, sem banco); no Rust os testes HTTP sobem o site com banco de teste
+- [x] `site/previaAdmin.js` ✅ não se aplica: prévia de desenvolvimento do `/admin`; coberta pelo teste `painel_admin`
 - [x] `site/protecao.js` ✅ (`site/protecao.rs`)
 - [x] `site/push.js` ✅ (`site/push.rs, Web Push com as mesmas chaves VAPID; cifra conferida com o exemplo da RFC 8291`)
-- [ ] `site/rotas.js` 🟡 (`site/mod.rs`: guarda da `/api` e 404); faltam as rotas de cada assunto e `garantirConfigDoSite`
+- [x] `site/rotas.js` ✅ (`site/mod.rs` e as rotas de cada assunto; `garantirConfigDoSite` em `site/categorias.rs`)
 - [x] `site/rotas/avisos.js` ✅ (`site/extras.rs`)
 - [x] `site/rotas/chat.js` ✅ (`site/chat.rs, anexos no GridFS chatArquivos com pedidos por trecho`)
 - [x] `site/rotas/chatSala.js` ✅ (`site/chat.rs`)
@@ -150,56 +150,56 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Site: telas (copiadas como estão)
 
-- [ ] `site/ponte/painel/admin.css` ⏳
-- [ ] `site/ponte/painel/admin.js` ⏳
-- [ ] `site/ponte/painel/index.html` ⏳
-- [ ] `site/public/app.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/cookies.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/estilo.css` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/icone-192.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/icone-512.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/index.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/abertas.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/acoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/aoVivo.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/avisos.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/bot.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/caso.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/chat.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/chatSala.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/config.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/confirmacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/dados.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/desenho.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/entrada.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/estado.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/gestao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/home.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/jogador.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/marca.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/motivos.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/navegacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/nova.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/novidades.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/numeros.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/orientacao.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/painel.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/perfilDiscord.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/push.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/ranking.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/responsavel.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/rotas.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/sessoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/sugestoes.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/tema-estatico.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/tema.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/teste.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/js/util.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/logo.png` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/manifest.webmanifest` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/privacidade.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/sw.js` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
-- [ ] `site/public/termos.html` 🟡 copiado em `web/public` e servido pelo Rust; falta a API que as telas chamam
+- [x] `site/ponte/painel/admin.css` ✅ copiado em `web/admin` e embutido no binário
+- [x] `site/ponte/painel/admin.js` ✅ copiado em `web/admin` e embutido no binário
+- [x] `site/ponte/painel/index.html` ✅ copiado em `web/admin` e embutido no binário
+- [x] `site/public/app.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/cookies.html` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/estilo.css` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/icone-192.png` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/icone-512.png` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/index.html` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/abertas.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/acoes.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/aoVivo.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/avisos.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/bot.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/caso.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/chat.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/chatSala.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/config.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/confirmacao.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/dados.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/desenho.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/entrada.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/estado.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/gestao.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/home.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/jogador.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/marca.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/motivos.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/navegacao.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/nova.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/novidades.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/numeros.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/orientacao.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/painel.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/perfilDiscord.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/push.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/ranking.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/responsavel.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/rotas.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/sessoes.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/sugestoes.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/tema-estatico.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/tema.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/teste.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/js/util.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/logo.png` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/manifest.webmanifest` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/privacidade.html` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/sw.js` ✅ copiado em `web/public` e servido pelo Rust
+- [x] `site/public/termos.html` ✅ copiado em `web/public` e servido pelo Rust
 
 ### Banco (models)
 

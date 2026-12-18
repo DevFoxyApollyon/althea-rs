@@ -17,12 +17,10 @@ const COLECAO: &str = "ponteacessosadmin";
 static LIBERADOS: LazyLock<Mutex<(Option<Instant>, HashSet<String>)>> =
     LazyLock::new(Mutex::default);
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 fn id_valido(id: &str) -> bool {
     (15..=21).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
 }
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 pub fn limpar_cache() {
     *LIBERADOS.lock().unwrap_or_else(|e| e.into_inner()) = (None, HashSet::new());
 }
@@ -60,7 +58,6 @@ pub async fn pode_abrir_painel(dados: &Dados, user: u64) -> bool {
     eh_dono(user) || liberados(dados).await.contains(&user.to_string())
 }
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 /// `listarAcessos`.
 pub async fn listar(dados: &Dados) -> Vec<Document> {
     let Some(col) = dados.banco.secundaria(COLECAO) else {
@@ -80,7 +77,6 @@ pub async fn listar(dados: &Dados) -> Vec<Document> {
     lista
 }
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 /// `adicionarAcesso`: `Err` com a mensagem para a pessoa.
 pub async fn adicionar(
     dados: &Dados,
@@ -120,7 +116,6 @@ pub async fn adicionar(
     Ok(novo)
 }
 
-#[allow(dead_code, reason = "usado pelas próximas partes da etapa 8")]
 /// `removerAcesso`.
 pub async fn remover(dados: &Dados, user: &str) -> bool {
     let Some(col) = dados.banco.secundaria(COLECAO) else {

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e0c">
+  <meta name="robots" content="noindex">
+  <title>Althea · Ponte do jogo</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <!-- O mesmo tema (claro ou escuro) escolhido no site. -->
+  <script src="/js/tema-estatico.js"></script>
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body>
+<div class="aplicativo">
+  <header class="topo">
+    <a class="marca" href="/" title="Voltar ao site">
+      <img src="/logo.png" alt="" width="36" height="36">
+      <span class="marca-texto"><strong>Ponte do jogo</strong><span>Althea · painel do dono</span></span>
+    </a>
+    <div class="topo-acoes">
+      <span id="papel" class="selo"></span>
+      <button type="button" id="tema" class="so-icone" aria-label="Trocar entre tema claro e escuro" title="Tema claro ou escuro">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <a class="botao voltar" href="/">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        <span>Voltar ao site</span>
+      </a>
+    </div>
+  </header>
+
+  <aside class="menu">
+    <nav aria-label="Seções do painel">
+      <p class="menu-titulo">Geral</p>
+      <button type="button" class="menu-item ativa" data-aba="geral">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Visão geral</span>
+      </button>
+
+      <p class="menu-titulo">Gamemode</p>
+      <button type="button" class="menu-item so-dono" data-aba="controle" hidden>
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span>Controle</span>
+      </button>
+      <button type="button" class="menu-item" data-aba="gamemode">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/><path d="M7 5h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 1.4A3 3 0 0 1 3.1 16l-1-5A5 5 0 0 1 7 5z"/></svg>
+        <span>Pedidos e credenciais</span>
+      </button>
+      <button type="button" class="menu-item" data-aba="guia">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Instalar</span>
+      </button>
+
+      <p class="menu-titulo">Registro</p>
+      <button type="button" class="menu-item" data-aba="uso">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"/><path d="M3.1 11a9 9 0 1 1 .5 4.5"/><path d="M3 4v5h5"/></svg>
+        <span>Auditoria</span>
+      </button>
+      <button type="button" class="menu-item" data-aba="codigos">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M15 8l2 2"/></svg>
+        <span>Códigos</span>
+      </button>
+      <button type="button" class="menu-item so-dono" data-aba="acessos" hidden>
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>
+        <span>Acessos</span>
+      </button>
+      <button type="button" class="menu-item so-dono" data-aba="bloqueios" hidden>
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+        <span>Bloqueados</span>
+      </button>
+    </nav>
+  </aside>
+
+  <main class="principal">
+    <p id="aviso" role="status"></p>
+
+    <!-- ===================================================== visão geral -->
+    <section id="aba-geral">
+      <header class="pagina-topo">
+        <h1>Visão geral</h1>
+        <p class="sub">Servidores com a ponte ativa, a gamemode de cada um e o que aconteceu por último.</p>
+      </header>
+      <div id="numeros" class="numeros" aria-label="Resumo"></div>
+
+      <div class="cartao status-vivo">
+        <div class="cartao-cabecalho">
+          <h2><span class="pulso" aria-hidden="true"></span>Status ao vivo</h2>
+          <span class="dica" id="status-atualizado" aria-live="polite"></span>
+        </div>
+        <div id="status-servidores" class="cartoes"></div>
+      </div>
+
+      <div class="cartao" id="esperando-painel" hidden>
+        <div class="cartao-cabecalho">
+          <h2 id="esperando-titulo">Esperando envio</h2>
+          <div class="botoes">
+            <button type="button" class="pequeno perigo so-dono" id="esperando-limpar" hidden>Limpar fila</button>
+            <button type="button" class="pequeno" id="esperando-fechar">Fechar</button>
+          </div>
+        </div>
+        <p class="dica">Punições aceitas que ainda não foram para o jogo. Dá para corrigir (motivo, tipo, tempo, avisos ou o jogador que falta) e enviar ao jogo daqui mesmo: o embed no Relatório de punições é atualizado junto. Também dá para tirar da fila sem ir ao jogo (já banida ou aplicada à mão: fica registrada e não volta à Cadeia Staff) ou cancelar (volta para a Cadeia Staff quando tem mensagem lá).</p>
+        <div class="tabela-rolagem">
+          <table><thead><tr><th>Acusado</th><th>Punição</th><th>Parada porque</th><th>Aceita por</th><th>Desde</th><th>Denúncia</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="duas-colunas">
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2>Servidores</h2>
+            <span class="dica" id="servidores-total"></span>
+          </div>
+          <div id="lista-servidores" class="cartoes"></div>
+        </div>
+
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2>Atividade recente</h2>
+            <button type="button" class="leve" data-aba-link="uso">Ver tudo</button>
+          </div>
+          <ol id="atividade" class="atividade"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== controle (só o dono) -->
+    <section id="aba-controle" hidden>
+      <header class="pagina-topo">
+        <h1>Controle da gamemode</h1>
+        <p class="sub">Só você vê e mexe aqui. Vale na hora: a gamemode lê na próxima busca, sem reiniciar. O modo teste do jogo (<code>rcon althea teste 0</code>) continua sendo do servidor do jogo.</p>
+      </header>
+      <div id="controle-gm-lista" class="cartoes"></div>
+    </section>
+
+    <!-- ===================================================== pedidos e credenciais -->
+    <section id="aba-gamemode" hidden>
+      <header class="pagina-topo">
+        <h1>Pedidos e credenciais</h1>
+        <p class="sub">As credenciais das gamemodes, os pedidos que o bot mandou para o jogo e o registro do que a gamemode fez.</p>
+      </header>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Pedidos incertos</h2>
+          <span class="dica" id="gm-incertos-total"></span>
+        </div>
+        <p class="dica">A gamemode recebeu, mas não respondeu a tempo: não dá para saber se aplicou. Confira no jogo e decida aqui (é o mesmo que os botões do Discord). Nada é reenviado sozinho.</p>
+        <div id="gm-incertos" class="incertos"></div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Credenciais</h2>
+        </div>
+        <p class="dica">Online: a gamemode buscou pedidos nos últimos 30 segundos. Criar e renovar credenciais é pelo Discord (<code>/ponte gamemode criar</code>), porque o segredo só aparece uma vez.</p>
+        <p id="gm-sem-ip" class="alerta" hidden></p>
+        <div class="tabela-rolagem">
+          <table id="gm-conexoes"><thead><tr><th>Servidor</th><th>Nome</th><th>Status</th><th>Online</th><th>Último contato</th><th>IP</th><th>Include</th><th>Teste no jogo</th><th>IPs permitidos</th><th>Credencial</th><th>Servidor</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Pedidos recentes</h2>
+        </div>
+        <form id="filtro-pedidos">
+          <label>Status <select name="status"><option value="">todos</option></select></label>
+          <label>Guild <input name="guildId" inputmode="numeric" placeholder="ID"></label>
+          <button type="submit">Filtrar</button>
+        </form>
+        <div class="tabela-rolagem">
+          <table id="gm-pedidos"><thead><tr><th>Criado</th><th>Servidor</th><th>Alvo</th><th>Punição</th><th>Motivo</th><th>Aprovado por</th><th>Status</th><th>Código</th><th>Entregas</th><th>Resultado</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Bans aplicados (corrigir motivo)</h2>
+          <span class="dica" id="gm-bans-total"></span>
+        </div>
+        <p class="dica">Quando a conta já está banida, a gamemode soma os dias. Se o código dela não troca o motivo, fica o do ban antigo. Esta lista tem o motivo certo de cada ban e o ban anterior do bot na mesma conta: use para corrigir no jogo ou baixe o CSV para os devs da gamemode.</p>
+        <form id="filtro-bans">
+          <label>Período <select name="horas"><option value="24">últimas 24 h</option><option value="48">últimas 48 h</option><option value="72">últimas 72 h</option><option value="168">últimos 7 dias</option></select></label>
+          <label>Guild <input name="guildId" inputmode="numeric" placeholder="ID"></label>
+          <label class="caixa"><input type="checkbox" name="soSomados" value="1" checked> Só contas que já tinham ban do bot</label>
+          <button type="submit">Filtrar</button>
+          <a id="gm-bans-csv" class="botao" href="#" download>Baixar CSV</a>
+          <button type="button" id="gm-bans-corrigir-todos" class="primario so-dono" hidden>Corrigir todos da lista</button>
+        </form>
+        <p class="dica so-dono" hidden>Corrigir no jogo: o bot desbane a conta (sem tirar avisos) e bane de novo com os dias que ainda faltam e o motivo certo. Os dias vêm do histórico do bot; um ban que a staff deu direto no jogo não entra na conta.</p>
+        <div class="tabela-rolagem">
+          <table id="gm-bans"><thead><tr><th>Aplicado</th><th>Servidor</th><th>Conta</th><th>Nick</th><th>Punição</th><th>Motivo certo</th><th>Ban anterior do bot</th><th>Enviado por</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Registro da gamemode</h2>
+        </div>
+        <div class="tabela-rolagem">
+          <table id="gm-uso"><thead><tr><th>Quando</th><th>Servidor</th><th>Ação</th><th>IP</th><th>Detalhes</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== instalar -->
+    <section id="aba-guia" hidden>
+      <header class="pagina-topo">
+        <h1>Instalar a gamemode</h1>
+        <p class="sub">A chave mestra, em que passo cada servidor está e o passo a passo para ligar a ponte com a gamemode.</p>
+      </header>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Chave mestra</h2>
+        </div>
+        <p class="dica">Cifra os segredos das credenciais da gamemode. Fica no <code>.env</code> (<code>PONTE_CHAVE_MESTRA</code>), nunca no banco. Trocar aqui recifra todas as credenciais: as gamemodes continuam funcionando sem trocar o arquivo delas.</p>
+        <div class="chave">
+          <span id="chave-situacao"></span>
+          <button type="button" id="chave-trocar">Gerar chave</button>
+        </div>
+        <div id="chave-nova" hidden>
+          <p class="alerta">Copie agora: a chave aparece só uma vez. Cole no <code>.env</code> do seu PC (a linha abaixo) <strong>antes do próximo <code>npm run pacote</code></strong>, senão o zip leva a chave antiga e as credenciais param de funcionar na hospedagem.</p>
+          <pre><code id="chave-linha"></code></pre>
+          <p id="chave-resumo" class="dica"></p>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2>Situação de cada servidor</h2>
+        </div>
+        <p id="guia-chave" class="alerta" hidden></p>
+        <div class="tabela-rolagem">
+          <table id="guia-servidores"><thead><tr><th>Servidor</th><th>Credencial</th><th>Gamemode</th><th>Teste no bot</th><th>Teste no jogo</th><th>Pedidos</th><th>Próximo passo</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2><span class="passo-numero">1</span> No bot (você)</h2>
+        </div>
+        <ol class="passos">
+          <li>Chave mestra: use o botão <strong>Gerar chave</strong> acima (ou o comando abaixo) e deixe a mesma linha <code>PONTE_CHAVE_MESTRA=…</code> no <code>.env</code> do seu PC. A impressão mostrada aqui ajuda a conferir se os dois são iguais.
+            <pre><code>node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"</code></pre></li>
+          <li>Rode <code>npm run pacote</code> e suba o zip novo na SquareCloud.</li>
+          <li><code>/ponte gamemode criar nome: &lt;nome do servidor&gt;</code> (com <code>ips:</code> quando souber os IPs de saída do servidor do jogo). O bot manda o arquivo <code>althea_credenciais.txt</code> <strong>uma vez só</strong>. A trava por IP também se edita na aba Controle.</li>
+        </ol>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2><span class="passo-numero">2</span> Na gamemode (devs do servidor)</h2>
+        </div>
+        <p class="dica">Arquivos: <a id="guia-github" href="https://github.com/DevFoxyApollyon/althea-denuncia-bot/tree/v3.12.0/gamemode" target="_blank" rel="noopener noreferrer">pasta gamemode/ no GitHub (v3.12.0)</a>. Versão atual do include: <strong id="guia-versao"></strong>.</p>
+        <ol class="passos">
+          <li>Instale o plugin <strong>pawn-requests</strong> e o <code>requests.inc</code>.</li>
+          <li>Copie <code>gamemode/althea_ponte/</code> (os 3 arquivos <code>.inc</code>) para a pasta de includes.</li>
+          <li>No topo da gamemode, nesta ordem:
+            <pre><code>#include &lt;requests&gt;
+
+#define ALTHEA_MODO_TESTE (true)
+#define ALTHEA_MAX_BAN_DIAS (90)
+#define ALTHEA_PERMITIR_BAN_PERMANENTE (true)
+#define ALTHEA_MAX_CADEIA_MIN (300)
+#define ALTHEA_MAX_POR_HORA (100)
+#define ALTHEA_PAUSA_S (300)
+#define ALTHEA_DEFINIR_ONREQUESTFAILURE
+#include "althea_ponte/althea_ponte"</code></pre>
+            <p class="dica"><code>ALTHEA_PERMITIR_BAN_PERMANENTE</code> vem <code>false</code> no include: sem esta linha, o ban permanente que o bot libera é recusado (<code>DADOS_INVALIDOS</code>). Se a gamemode já tem <code>OnRequestFailure</code>, tire o <code>ALTHEA_DEFINIR_ONREQUESTFAILURE</code> e chame <code>Althea_FalhaRequisicao(id);</code> dentro dele.</p></li>
+          <li>Ligue nos callbacks:
+            <pre><code>public OnGameModeInit()  { Althea_Iniciar();  /* ... */ }
+public OnGameModeExit()  { Althea_Encerrar(); /* ... */ }
+public OnRconCommand(cmd[]) { if (Althea_ComandoRcon(cmd)) return 1; /* ... */ }</code></pre></li>
+          <li>Crie a tabela <code>althea_pedidos</code> (SQL no topo de <code>gamemode/exemplo/exemplo_gamemode.pwn</code>). A chave primária impede aplicar o mesmo pedido duas vezes.</li>
+          <li>Escreva <code>Althea_Aplicar()</code> seguindo o exemplo, trocando as funções marcadas com <code>TROQUE</code> (<code>Gm_Banir</code>, <code>Gm_Prender</code>, <code>Gm_DarAvisos</code>, <code>Gm_Desbanir</code>, <code>Gm_Soltar</code> e a consulta da conta) pelas da gamemode. Staff responde <code>ALTHEA_CONTA_PROTEGIDA</code>. Tudo precisa funcionar com o jogador online e offline.</li>
+          <li>Salve o arquivo do bot em <code>scriptfiles/althea_credenciais.txt</code> (fora do git), compile e suba a gamemode.</li>
+        </ol>
+      </div>
+
+      <div class="cartao">
+        <div class="cartao-cabecalho">
+          <h2><span class="passo-numero">3</span> Testar e ligar de verdade</h2>
+        </div>
+        <ol class="passos">
+          <li>Confira acima: a coluna Gamemode fica <span class="online">● online</span> quando a gamemode busca pedidos. No jogo, <code>rcon althea status</code>.</li>
+          <li>Aceite uma denúncia na Cadeia Staff (ela já vai para o jogo) e veja o 🧪 simulado no Relatório de punições. Confira por alguns dias.</li>
+          <li>Só aplica de verdade com o modo teste desligado <strong>nos dois lados</strong>: na aba Controle (ou <code>/ponte gamemode limites</code>) e <code>rcon althea teste 0</code>. Solte aos poucos: cadeia, depois ban curto, por último permanente.</li>
+          <li>Quando souber os IPs do servidor do jogo: trave a credencial no IP pela aba Controle.</li>
+        </ol>
+        <p class="dica">RCON: <code>althea status</code>, <code>althea pausar</code>, <code>althea retomar</code>, <code>althea teste 1</code>, <code>althea teste 0</code>, <code>althea recarregar</code>.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================== auditoria -->
+    <section id="aba-uso" hidden>
+      <header class="pagina-topo">
+        <h1>Auditoria</h1>
+        <p class="sub">Tudo o que foi feito na ponte: aplicações, mudanças de configuração, credenciais e acessos.</p>
+      </header>
+      <div class="cartao">
+        <form id="filtro-uso">
+          <label>Guild <input name="guildId" inputmode="numeric" placeholder="ID"></label>
+          <label>Ação <select name="acao"><option value="">todas</option></select></label>
+          <button type="submit">Filtrar</button>
+        </form>
+        <div class="tabela-rolagem">
+          <table><thead><tr><th>Quando</th><th>Servidor</th><th>Ação</th><th>Conta</th><th>Comando</th><th>IP</th><th>Detalhes</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== códigos -->
+    <section id="aba-codigos" hidden>
+      <header class="pagina-topo">
+        <h1>Códigos de ativação</h1>
+        <p class="sub">Cada código ativa a ponte em um servidor do Discord.</p>
+      </header>
+      <div class="cartao">
+        <form id="gerar-codigo" class="so-dono" hidden>
+          <label>Validade (dias) <input name="validadeDias" type="number" min="1" max="365"></label>
+          <button type="submit">Gerar código</button>
+        </form>
+        <p id="codigo-novo"></p>
+        <div class="tabela-rolagem">
+          <table><thead><tr><th>Final</th><th>Criado em</th><th>Expira</th><th>Usado em</th><th>Servidor</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== acessos (só o dono) -->
+    <section id="aba-acessos" hidden>
+      <header class="pagina-topo">
+        <h1>Quem abre este painel</h1>
+        <p class="sub">Quem estiver aqui abre este painel e vê o link "Painel da ponte" no menu do site. Só você (dono do bot) gerencia esta lista, troca a chave mestra, gera códigos e desativa servidores.</p>
+      </header>
+      <div class="cartao">
+        <form id="novo-acesso">
+          <label>ID do Discord <input name="userId" inputmode="numeric" pattern="[0-9]{15,21}" placeholder="657014871228940336" required></label>
+          <button type="submit">Adicionar</button>
+        </form>
+        <div class="tabela-rolagem">
+          <table><thead><tr><th>Pessoa</th><th>ID do Discord</th><th>Adicionada em</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== bloqueados (só o dono) -->
+    <section id="aba-bloqueios" hidden>
+      <header class="pagina-topo">
+        <h1>Bloqueados no bot</h1>
+        <p class="sub">Quem estiver aqui não usa nada do bot, em nenhum servidor: botões, comandos (barra e !), formulários e o site. Vale na hora (até 1 minuto). Só você (dono do bot) bloqueia e desbloqueia.</p>
+      </header>
+      <div class="cartao">
+        <form id="novo-bloqueio">
+          <label>ID do Discord <input name="userId" inputmode="numeric" pattern="[0-9]{15,21}" placeholder="657014871228940336" required></label>
+          <label>Motivo <input name="motivo" maxlength="200" placeholder="Opcional"></label>
+          <button type="submit" class="perigo">Bloquear</button>
+        </form>
+        <div class="tabela-rolagem">
+          <table><thead><tr><th>Pessoa</th><th>ID do Discord</th><th>Motivo</th><th>Bloqueada em</th><th>Por</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

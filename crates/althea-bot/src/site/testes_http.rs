@@ -247,3 +247,145 @@ async fn site_de_ponta_a_ponta() {
         Some(&b"public, max-age=86400"[..])
     );
 }
+
+/// `/admin`: 404 para quem não foi liberado (ID só deste teste: a lista de bloqueados é
+/// global e `bloqueio::bloqueia_e_le` bloqueia outro); liberado lê, mas precisa do token CSRF
+/// para mudar algo e não faz o que é só do dono.
+#[tokio::test]
+async fn painel_admin() {
+    let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+        return;
+    };
+    let banco = crate::banco::Banco::conectar(
+        &uri.replace("/?", "/althea_admin_p?"),
+        Some(&uri.replace("/?", "/althea_admin_s?")),
+    )
+    .await
+    .expect("conecta");
+    let dados: &'static Dados = Box::leak(Box::new(Dados::new(banco, None, None)));
+    let acessos = dados.banco.secundaria("ponteacessosadmin").expect("sec");
+    acessos.drop().await.ok();
+    acesso_admin::limpar_cache();
+    let config = ConfigSite {
+        origem: ORIGEM.into(),
+        seguro: false,
+        client_id: "123".into(),
+        client_secret: "s".into(),
+        segredo: SEGREDO.into(),
+    };
+    let site = Arc::new(Site::new(
+        Some(config),
+        dados,
+        Arc::new(serenity::Cache::new()),
+        Arc::new(serenity::Http::new("")),
+        None,
+    ));
+    let app = app(Arc::clone(&site), Router::new());
+    let login = sessoes::Login {
+        usuario_id: "555444333222111000".into(),
+        nome: "Ana".into(),
+        ip: "1.1.1.1".into(),
+        agente: "teste".into(),
+        sid: "sid-admin".into(),
+    };
+    sessoes::registrar_login(dados, &login).await;
+    let cookie = cookie_de("555444333222111000", "sid-admin");
+    let pedido = |metodo: &str, caminho: &str, csrf: Option<&str>, corpo: &str| {
+        let mut b = Request::builder()
+            .method(metodo)
+            .uri(caminho)
+            .header(header::COOKIE, &cookie)
+            .header(header::ORIGIN, ORIGEM)
+            .header(header::CONTENT_TYPE, "application/json");
+        if let Some(t) = csrf {
+            b = b.header("x-csrf", t);
+        }
+        b.body(Body::from(corpo.to_owned())).expect("pedido")
+    };
+
+    // Não liberado: a rota nem existe.
+    let (status, _, _) = pedir(&app, pedido("GET", "/admin/api/status", None, "")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = pedir(
+        &app,
+        Request::get("/admin/").body(Body::empty()).expect("p"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    acessos
+        .insert_one(doc! { "userId": "555444333222111000", "nome": "Ana", "adicionadoPor": "1" })
+        .await
+        .expect("grava");
+    acesso_admin::limpar_cache();
+    for caminho in ["/admin/", "/admin/admin.js", "/admin/admin.css"] {
+        let (status, _, _) = pedir(&app, pedido("GET", caminho, None, "")).await;
+        assert_eq!(status, StatusCode::OK, "{caminho}");
+    }
+    let (status, _, _) = pedir(&app, pedido("GET", "/admin/nada", None, "")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, h, _) = pedir(&app, pedido("GET", "/admin", None, "")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        h.get(header::CACHE_CONTROL).map(|v| v.as_bytes()),
+        Some(&b"no-store"[..])
+    );
+    let (status, _, corpo) = pedir(&app, pedido("GET", "/admin/api/csrf", None, "")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(corpo["dono"], false);
+    let token = corpo["csrf"].as_str().expect("token").to_owned();
+    for rota in [
+        "/admin/api/status",
+        "/admin/api/servidores",
+        "/admin/api/gamemode/incertos",
+        "/admin/api/atividade",
+        "/admin/api/uso?acao=gm",
+        "/admin/api/codigos",
+        "/admin/api/gamemode/conexoes",
+        "/admin/api/gamemode/pedidos",
+        "/admin/api/gamemode/bans?horas=48",
+        "/admin/api/chave",
+        "/admin/api/gamemode/guia",
+    ] {
+        let (status, _, corpo) = pedir(&app, pedido("GET", rota, None, "")).await;
+        assert_eq!(status, StatusCode::OK, "{rota}: {corpo}");
+    }
+    // Mudar sem token: recusado; com token, o que é do dono continua fechado.
+    let (status, _, corpo) = pedir(&app, pedido("POST", "/admin/api/codigos", None, "{}")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(corpo["erro"], "Token CSRF inválido. Recarregue a página.");
+    let (status, _, corpo) = pedir(
+        &app,
+        pedido("POST", "/admin/api/codigos", Some(&token), "{}"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(corpo["erro"], "Só o dono do bot pode fazer isso.");
+    let (status, _, corpo) = pedir(
+        &app,
+        pedido(
+            "POST",
+            "/admin/api/gamemode/conexoes/xyz/pausar",
+            Some(&token),
+            "{}",
+        ),
+    )
+    .await;
+    assert_eq!(
+        (status, corpo["erro"].clone()),
+        (StatusCode::BAD_REQUEST, json!("ID inválido."))
+    );
+    let (status, _, corpo) = pedir(
+        &app,
+        pedido(
+            "POST",
+            "/admin/api/gamemode/conexoes/0123456789abcdef01234567/pausar",
+            Some(&token),
+            "{\"pausada\":true}",
+        ),
+    )
+    .await;
+    assert_eq!((status, corpo), (StatusCode::OK, json!({ "ok": false })));
+    acessos.drop().await.ok();
+    acesso_admin::limpar_cache();
+}

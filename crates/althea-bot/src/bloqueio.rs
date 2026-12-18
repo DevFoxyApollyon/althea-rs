@@ -107,6 +107,34 @@ pub async fn bloquear(
 
 /// `bloquearQuemTirouODono`: quem baniu ou expulsou o dono fica bloqueado no bot.
 /// O registro de auditoria pode chegar depois do evento: tenta 3 vezes.
+/// `listarBloqueios`: os mais novos primeiro (até 500).
+pub async fn listar(banco: &Banco) -> Vec<althea_mongo::bson::Document> {
+    let Some(col) = banco.secundaria("bloqueiosbot") else {
+        return Vec::new();
+    };
+    match col
+        .find(doc! {})
+        .sort(doc! { "bloqueadoEm": -1 })
+        .limit(500)
+        .await
+    {
+        Ok(c) => futures_util::TryStreamExt::try_collect(c)
+            .await
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// `desbloquear`.
+pub async fn desbloquear(banco: &Banco, user: &str) -> bool {
+    let Some(col) = banco.secundaria("bloqueiosbot") else {
+        return false;
+    };
+    let r = col.delete_one(doc! { "userId": user }).await;
+    limpar_cache();
+    r.is_ok_and(|r| r.deleted_count == 1)
+}
+
 pub async fn bloquear_quem_tirou_o_dono(
     ctx: &Context,
     banco: &Banco,

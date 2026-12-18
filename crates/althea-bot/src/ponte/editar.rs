@@ -81,7 +81,7 @@ async fn punicao_para_editar(
 }
 
 /// `alvoNovo`: punição sem jogador; o formulário traz a conta.
-fn alvo_novo(p: &Document) -> Document {
+pub(crate) fn alvo_novo(p: &Document) -> Document {
     let motivo = p
         .get_document("msgDiscord")
         .map(|m| txt(m, "motivo"))
@@ -90,7 +90,7 @@ fn alvo_novo(p: &Document) -> Document {
 }
 
 /// `comTabelaAtual`: tipo, tempo e avisos da tabela de hoje (ou do motivo parecido).
-async fn com_tabela_atual(dados: &Dados, alvo: Document) -> Document {
+pub(crate) async fn com_tabela_atual(dados: &Dados, alvo: Document) -> Document {
     let Ok(tabela) = motivos::obter_tabela(&dados.banco).await else {
         return alvo;
     };

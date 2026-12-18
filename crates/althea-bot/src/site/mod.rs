@@ -16,6 +16,7 @@ pub mod extras;
 pub mod gestao;
 pub mod interacao;
 pub mod painel_bot;
+pub mod ponte_admin;
 pub mod protecao;
 pub mod push;
 pub mod sessao;
@@ -934,7 +935,8 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
             .route("/auth/retorno", get(retorno))
             .route("/auth/sair", post(sair))
             .route("/api/site", get(api_site))
-            .nest("/api", api_site_rotas);
+            .nest("/api", api_site_rotas)
+            .merge(ponte_admin::rotas(Arc::clone(&site)));
     } else {
         rotas = rotas.route("/api/{*resto}", axum::routing::any(api_nao_encontrada));
     }

@@ -29,7 +29,7 @@ const PRAZO_PROCESSANDO_MS: i64 = 60 * 1000;
 pub const MAX_TENTATIVAS: i64 = 5;
 const ATRASO_ALERTA_MS: i64 = 5 * 60 * 1000;
 const CODIGOS_SEM_LOG: [&str; 2] = ["PAUSADO", "JA_BANIDO"];
-const VERSAO_INCLUDE_GM: &str = "1.0.3";
+pub(crate) const VERSAO_INCLUDE_GM: &str = "1.0.3";
 
 static LIGADO: AtomicBool = AtomicBool::new(false);
 static JA_AVISADOS: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);

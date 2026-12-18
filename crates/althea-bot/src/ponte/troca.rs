@@ -241,6 +241,99 @@ pub async fn preparar_trocas(
     saida
 }
 
+/// `corrigirBanSomado`: ban aplicado que a gamemode somou com o motivo antigo é corrigido
+/// no jogo: desbane e bane de novo com os dias que faltam e o motivo certo. Devolve os dias.
+pub async fn corrigir_ban_somado(
+    banco: &Banco,
+    pedido_id: ObjectId,
+    staff_nome: &str,
+    agora: i64,
+) -> Result<i64, String> {
+    let col = banco
+        .secundaria("pontepedidosgm")
+        .ok_or("Ban não encontrado ou não aplicado.")?;
+    let ban = col
+        .find_one(doc! { "_id": pedido_id })
+        .await
+        .map_err(|e| e.to_string())?
+        .filter(|b| {
+            b.get_str("tipo").unwrap_or_default() == "ban"
+                && b.get_str("status").unwrap_or_default() == "aplicada"
+        })
+        .ok_or("Ban não encontrado ou não aplicado.")?;
+    if matches!(ban.get("corrigidoEm"), Some(Bson::DateTime(_))) {
+        return Err("Este ban já foi corrigido.".into());
+    }
+    let guild = ban.get_str("guildId").unwrap_or_default().to_owned();
+    let conta = numero(&ban, "conta");
+    let ativo = ban_ativo_do_bot(banco, &guild, conta, agora)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or("Pelo histórico do bot, este ban já acabou: não há o que corrigir.")?;
+    if ativo.permanente {
+        return Err("A conta tem ban permanente: não dá para trocar o motivo pelo bot.".into());
+    }
+    let marcado = col
+        .update_one(
+            doc! { "_id": pedido_id, "corrigidoEm": Bson::Null },
+            doc! { "$set": { "corrigidoEm": DateTime::from_millis(agora) } },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    if marcado.modified_count == 0 {
+        return Err("Este ban já foi corrigido.".into());
+    }
+    // Motivo que ficou no jogo: o do ban do bot anterior a este (a soma manteve o antigo).
+    let anterior = col
+        .find_one(doc! {
+            "guildId": &guild, "conta": ban.get("conta").cloned().unwrap_or(Bson::Int32(0)),
+            "tipo": "ban", "status": "aplicada", "teste": { "$ne": true },
+            "respondidoEm": { "$lt": ban.get("respondidoEm").cloned().unwrap_or(Bson::Null) },
+        })
+        .sort(doc! { "respondidoEm": -1 })
+        .projection(doc! { "motivo": 1 })
+        .await
+        .ok()
+        .flatten();
+    let motivo_anterior = anterior
+        .as_ref()
+        .and_then(|a| a.get_str("motivo").ok())
+        .unwrap_or_default()
+        .to_owned();
+    let aprovado: String = staff_nome.chars().take(24).collect();
+    let aprovado = if aprovado.is_empty() {
+        ban.get_str("aprovadoPor").unwrap_or_default().to_owned()
+    } else {
+        aprovado
+    };
+    let base = doc! {
+        "denunciaId": ban.get("denunciaId").cloned().unwrap_or(Bson::Null),
+        "guildId": &guild,
+        "conta": ban.get("conta").cloned().unwrap_or(Bson::Int32(0)),
+        "nick": ban.get_str("nick").unwrap_or_default(),
+        "aprovadoPor": &aprovado,
+        "teste": false,
+        "criadoEm": DateTime::from_millis(agora),
+    };
+    let id_desban = ObjectId::new();
+    let mut novo_ban = base.clone();
+    novo_ban.extend(doc! {
+        "punicaoId": ObjectId::new(), "alvoId": ObjectId::new(), "rodada": 1,
+        "tipo": "ban", "tempo": ativo.restante_dias, "avisos": 0, "somar": false,
+        "motivo": juntar_motivos(&motivo_anterior, ban.get_str("motivo").unwrap_or_default()),
+        "motivoAnterior": &motivo_anterior,
+        // Se o desban falhar, o ban de correção é cancelado: o do jogo fica como estava.
+        "status": "aguardando", "troca": true, "correcao": true, "esperaPedidoId": id_desban,
+    });
+    col.insert_many([
+        super::punicao::pedido_com_padroes(pedido_de_desban(&base, id_desban)),
+        super::punicao::pedido_com_padroes(novo_ban),
+    ])
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(ativo.restante_dias)
+}
+
 async fn liberar(banco: &Banco, filtro: Document, deu_certo: bool) -> u64 {
     let Some(col) = banco.secundaria("pontepedidosgm") else {
         return 0;
