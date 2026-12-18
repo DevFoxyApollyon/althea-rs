@@ -10,6 +10,7 @@ pub mod eventos;
 pub mod gestao;
 pub mod gm;
 pub mod incertos;
+pub mod limpeza_pc;
 pub mod organizacao;
 pub mod punicao;
 pub mod troca;

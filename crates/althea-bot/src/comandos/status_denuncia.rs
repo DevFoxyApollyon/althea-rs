@@ -2335,6 +2335,51 @@ pub async fn recusar_denuncia_desfeita(
     true
 }
 
+/// `processarAnaliseAutomatica`: o fluxo do botão Analisar, sem clique, em nome
+/// de quem reivindicou.
+pub async fn processar_analise_automatica(
+    ctx: &Context,
+    dados: &Dados,
+    d: &Document,
+    config: &ConfigServidor,
+) -> bool {
+    let (Some(guild_id), Some(topico), Some(quem)) = (
+        id_de(d, "guildId"),
+        id_de(d, "threadId"),
+        id_de(d, "claimedBy"),
+    ) else {
+        return false;
+    };
+    if ctx.cache.guild(serenity::GuildId::new(guild_id)).is_none()
+        || ChannelId::new(topico).to_channel(ctx).await.is_err()
+    {
+        return false;
+    }
+    let staff = match serenity::UserId::new(quem).to_user(ctx).await {
+        Ok(u) => Staff::de_membro(&u, None),
+        Err(_) => Staff {
+            id: quem,
+            tag: quem.to_string(),
+            avatar: String::new(),
+            cargos: Vec::new(),
+        },
+    };
+    let url = format!(
+        "https://discord.com/channels/{guild_id}/{}/{}",
+        d.get_str("channelId").unwrap_or_default(),
+        d.get_str("messageId").unwrap_or_default()
+    );
+    let acao = Acao {
+        guild_id,
+        topico: ChannelId::new(topico),
+        staff,
+        clicada: None,
+        url_clicada: url.clone(),
+    };
+    let r = Resposta::nenhuma(ctx.http.clone());
+    analisar(ctx, dados, &acao, &r, d, config, &url).await
+}
+
 /// `handleRecusar`.
 #[allow(
     clippy::too_many_arguments,

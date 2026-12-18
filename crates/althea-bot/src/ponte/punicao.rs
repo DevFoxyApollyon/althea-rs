@@ -1755,6 +1755,8 @@ pub fn arrumar_ao_ligar(ctx: Context, dados: &'static Dados) {
         return;
     }
     tokio::spawn(async move {
+        // O PC da staff saiu da ponte: o que ficou com ele passa para a gamemode.
+        super::limpeza_pc::passar_para_a_gamemode(&ctx, dados).await;
         let n = fechar_bans_ja_setados(&ctx, dados).await;
         if n > 0 {
             tracing::info!(n, "bans permanentes já setados fechados como aplicados");

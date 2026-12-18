@@ -77,7 +77,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `commands/ponteGamemode.js` ✅ (`ponte/gestao.rs`: credenciais, pausar, retomar e limites)
 - [ ] `commands/provaStaff.js` 🟡 `comandos/provastaff.rs`: painel, Upar provas, registro com tópico e DM, Aceitar (manda ao jogo), Recusar, recusa pela Cadeia Staff, `/tempban` e `atualizarProvasForaDaTabela`
 - [x] `commands/rank.js` ✅ (`comandos/rank.rs`)
-- [ ] `commands/slash.js` ⏳
+- [x] `commands/slash.js` ✅ (`comandos_barra.rs`: por servidor, cria ou edita só o que mudou, nunca apaga; servidor novo também; só com `ALTHEA_REGISTRAR_COMANDOS=1`. Testado com o bot de teste: na segunda vez não edita nada)
 - [x] `commands/status.js` ✅ `althea-bot/src/comandos/status.rs` (sem cache e sem heap, que não existem em Rust)
 
 ### Jobs (crons)
@@ -85,7 +85,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `jobs/Limparcontasduplicadas.js` ✅ (`membros.rs`, 00:00)
 - [x] `jobs/alertaGamemode.js` → `ponte/alertas.rs` (a cada minuto, com `PONTE_SAMP_ATIVA=1`; a notificação do navegador ao dono vem com o site, etapa 8)
 - [x] `jobs/autoFinalizador.js` ✅ (`auto_finalizador.rs`; Saúde do site e checagem de memória na etapa 9)
-- [ ] `jobs/avisoReivindicacao.js` ⏳
+- [x] `jobs/avisoReivindicacao.js` ✅ (`aviso_reivindicacao.rs` e `processar_analise_automatica` em `comandos/status_denuncia.rs`)
 - [x] `jobs/backupBanco.js` ✅ (`backup.rs` (mesmo formato EJSON + gzip no GridFS `backups`, 7 cópias, repetição em 10/20/40 min e aviso no Log Admin))
 - [x] `jobs/nicknamePoller.js` ✅ (`membros.rs`: reparo no início e volta a cada 5 min)
 - [x] `jobs/rankJobs.js` ✅ (`ranking_diario.rs`: ranking das 23:55 e arquivo do dia 1º)
@@ -107,7 +107,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `services/ponteSamp/eventosGm.js` 🟡 `ponte/eventos.rs` (liga com `PONTE_SAMP_ATIVA=1`; no Rust não há repasse, o bot sempre processa): entregues e resultado; alertas em `ponte/alertas.rs`. Nunca rodar junto com o worker do Node no mesmo banco
 - [ ] `services/ponteSamp/gestao.js` 🟡 (`ponte/gestao.rs` e `ponte/punicao.rs`); `desativarGuild` vem com o site (etapa 8)
 - [x] `services/ponteSamp/incertosGm.js` → `ponte/incertos.rs` (job de 30 s, liga com `PONTE_SAMP_ATIVA=1`)
-- [ ] `services/ponteSamp/limpezaPc.js` ⏳
+- [ ] `services/ponteSamp/limpezaPc.js` 🟡 (`ponte/limpeza_pc.rs`: devolve à gamemode o que o PC estava aplicando e posta os embeds que faltam; a parte que APAGA dados do PC não foi portada (o Node já apagou; apagar no Rust precisa de autorização))
 - [x] `services/ponteSamp/motivos.js` ✅ `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; `tabelaParaTexto` e `textoParaTabela` em `ponte/gestao.rs`
 - [ ] `services/ponteSamp/pedidosGm.js` 🟡 entrega e resultado prontos (althea-api); `fecharPunicaoSePronta`, `descreverComando` e `explicarCodigo` no bot; `depoisDoResultado`, `garantirEfeitos` e `registrarAplicada` em `ponte/eventos.rs`; `marcarIncertos`, `reenviarSozinho`, `gamemodeSemResponder` em `ponte/incertos.rs`
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
@@ -246,7 +246,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Utilitários
 
-- [ ] `utils/advancedMonitoring.js` ⏳
+- [x] `utils/advancedMonitoring.js` ✅ (as métricas do `/status` ficam em `estado.rs`; o resto do monitor não tinha uso)
 - [x] `utils/agendador.js` ✅ (`agendador.rs`)
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
 - [x] `utils/arquivosTemp.js` ✅

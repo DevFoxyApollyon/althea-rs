@@ -8,11 +8,13 @@
 mod agendador;
 mod apagadas;
 mod auto_finalizador;
+mod aviso_reivindicacao;
 mod backup;
 mod banco;
 mod batimento;
 mod bloqueio;
 mod comandos;
+mod comandos_barra;
 mod config;
 mod dm;
 mod espelhos;
@@ -117,6 +119,7 @@ async fn main() -> ExitCode {
         bot.suporte_bot_id,
     )));
     let registrar = bot.registrar_comandos;
+    comandos_barra::REGISTRAR.store(registrar, std::sync::atomic::Ordering::Relaxed);
     let guild = bot.guild_id;
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -153,9 +156,9 @@ async fn main() -> ExitCode {
             event_handler: |framework, evento| Box::pin(eventos(framework, evento)),
             ..Default::default()
         })
-        .setup(move |ctx, _pronto, framework| {
+        .setup(move |ctx, pronto, _framework| {
             Box::pin(async move {
-                registrar_comandos(ctx, &framework.options().commands, registrar, guild).await?;
+                registrar_comandos(ctx, pronto, registrar, guild);
                 Ok(dados)
             })
         })
@@ -277,36 +280,29 @@ fn pasta_do_site() -> Option<PathBuf> {
     pasta.join("index.html").is_file().then_some(pasta)
 }
 
-async fn registrar_comandos(
+/// Liga só com `ALTHEA_REGISTRAR_COMANDOS=1`. Com `GUILD_ID`, só naquele servidor;
+/// sem, em todos (por trás, como no Node). Nunca apaga comando nenhum.
+fn registrar_comandos(
     ctx: &serenity::Context,
-    comandos: &[poise::Command<&'static Dados, Erro>],
+    pronto: &serenity::Ready,
     registrar: bool,
     guild: Option<u64>,
-) -> Result<(), Erro> {
+) {
     if !registrar {
         tracing::warn!(
-            "comandos de barra NÃO registrados (ALTHEA_REGISTRAR_COMANDOS não é 1): com o token de produção, registrar apagaria os comandos do bot em Node"
+            "comandos de barra NÃO registrados (ALTHEA_REGISTRAR_COMANDOS não é 1): com o token de produção, registrar editaria os comandos do bot em Node"
         );
-        return Ok(());
+        return;
     }
-    match guild {
-        Some(id) => {
-            poise::builtins::register_in_guild(ctx, comandos, serenity::GuildId::new(id)).await?;
-            tracing::info!(
-                guild = id,
-                quantos = comandos.len(),
-                "comandos registrados no servidor"
-            );
-        }
-        None => {
-            poise::builtins::register_globally(ctx, comandos).await?;
-            tracing::info!(
-                quantos = comandos.len(),
-                "comandos registrados em todos os servidores"
-            );
-        }
-    }
-    Ok(())
+    let guilds: Vec<serenity::GuildId> = match guild {
+        Some(id) => vec![serenity::GuildId::new(id)],
+        None => pronto.guilds.iter().map(|g| g.id).collect(),
+    };
+    let ctx = ctx.clone();
+    let comandos = comandos::todos();
+    tokio::spawn(async move {
+        comandos_barra::registrar_em_todos(&ctx, &guilds, &comandos).await;
+    });
 }
 
 async fn ao_errar(erro: poise::FrameworkError<'_, &'static Dados, Erro>) {
@@ -329,6 +325,22 @@ async fn eventos(
     let ctx = framework.serenity_context;
     let dados: &'static Dados = framework.user_data;
     match evento {
+        // Servidor novo: registra os comandos nele (como o guildCreate do Node).
+        serenity::FullEvent::GuildCreate {
+            guild,
+            is_new: Some(true),
+        } if comandos_barra::REGISTRAR.load(std::sync::atomic::Ordering::Relaxed) => {
+            let (ctx, id, nome) = (ctx.clone(), guild.id, guild.name.clone());
+            tokio::spawn(async move {
+                if let Err(erro) =
+                    comandos_barra::registrar_no_servidor(&ctx, id, &comandos::todos()).await
+                {
+                    tracing::warn!(
+                        "Não foi possível registrar os comandos de barra em {nome}: {erro}"
+                    );
+                }
+            });
+        }
         serenity::FullEvent::Ready { data_about_bot } => {
             let _ = site::denuncias::CONTEXTO.set(ctx.clone());
             auto_finalizador::iniciar(ctx.clone(), dados);
@@ -340,6 +352,7 @@ async fn eventos(
             ponte::alertas::iniciar(ctx.clone(), dados);
             ponte::punicao::arrumar_ao_ligar(ctx.clone(), dados);
             backup::iniciar(ctx.clone(), dados);
+            aviso_reivindicacao::iniciar(ctx.clone(), dados);
             saude_banco::iniciar(ctx.clone(), dados);
             memoria::iniciar(dados);
             batimento::iniciar(dados);
