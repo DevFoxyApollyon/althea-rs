@@ -25,6 +25,7 @@ mod motivos;
 )]
 mod ponte;
 mod ranking_diario;
+mod reivindicacao;
 mod retencao;
 #[allow(
     dead_code,
@@ -282,6 +283,7 @@ async fn eventos(
     let dados: &'static Dados = framework.user_data;
     match evento {
         serenity::FullEvent::Ready { data_about_bot } => {
+            let _ = site::denuncias::CONTEXTO.set(ctx.clone());
             auto_finalizador::iniciar(ctx.clone(), dados);
             ranking_diario::iniciar(ctx.clone(), dados);
             membros::iniciar(ctx.clone(), dados);
@@ -310,9 +312,17 @@ async fn eventos(
             event,
             ..
         } => {
+            if site::acesso::mudou_para_o_site(
+                old_if_available.as_ref(),
+                event.nick.as_deref(),
+                &event.roles,
+            ) {
+                site::acesso::renovar(event.user.id.get());
+            }
             membros::atualizado(ctx, dados, old_if_available.as_ref(), event).await;
         }
         serenity::FullEvent::GuildMemberAddition { new_member } => {
+            site::acesso::renovar(new_member.user.id.get());
             membros::entrou(ctx, dados, new_member).await;
         }
         serenity::FullEvent::GuildBanAddition {
@@ -322,6 +332,7 @@ async fn eventos(
             membros::saiu(ctx, dados, *guild_id, banned_user.id, true).await;
         }
         serenity::FullEvent::GuildMemberRemoval { guild_id, user, .. } => {
+            site::acesso::renovar(user.id.get());
             membros::saiu(ctx, dados, *guild_id, user.id, false).await;
         }
         serenity::FullEvent::Message { new_message } => {

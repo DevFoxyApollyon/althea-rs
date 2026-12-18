@@ -561,6 +561,36 @@ async fn salvar_avaliacao(ctx: &Context, dados: &Dados, m: &ModalInteraction, re
     };
     let nota: u8 = nota.parse().unwrap_or(0).min(10);
     let comentario = campo_do_modal(m, "comentario");
+    avaliar(ctx, dados, &r, m.user.id.get(), den, nota, comentario).await;
+}
+
+/// Avaliação pelo site (`registrarFeedback`): `Ok(())` registrada; `Err` com a resposta.
+pub async fn avaliar_pelo_site(
+    ctx: &Context,
+    dados: &Dados,
+    user: u64,
+    denuncia_id: &str,
+    nota: u8,
+    comentario: String,
+) -> Result<(), String> {
+    let r = Resposta::do_site(ctx.http.clone());
+    avaliar(ctx, dados, &r, user, denuncia_id, nota, comentario).await;
+    match r.respostas().into_iter().find(|t| t.starts_with('❌')) {
+        Some(erro) => Err(erro),
+        None => Ok(()),
+    }
+}
+
+#[allow(clippy::too_many_lines, reason = "o fluxo do Node em ordem")]
+async fn avaliar(
+    ctx: &Context,
+    dados: &Dados,
+    r: &Resposta,
+    user: u64,
+    den: &str,
+    nota: u8,
+    comentario: String,
+) {
     let col = dados.banco.denuncias();
     let Ok(id) = ObjectId::parse_str(den) else {
         r.dizer("❌ Denúncia não encontrada.").await;
@@ -574,7 +604,7 @@ async fn salvar_avaliacao(ctx: &Context, dados: &Dados, m: &ModalInteraction, re
         r.dizer("❌ Você já avaliou esta denúncia.").await;
         return;
     }
-    if m.user.id.to_string() != texto(&d, "criadoPor") {
+    if user.to_string() != texto(&d, "criadoPor") {
         r.dizer("❌ Apenas o denunciante pode enviar feedback.")
             .await;
         return;

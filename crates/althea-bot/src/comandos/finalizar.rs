@@ -14,7 +14,6 @@ use std::time::{Duration, Instant, SystemTime};
 use althea_mongo::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
 use futures_util::StreamExt as _;
 use poise::serenity_prelude as serenity;
-use serde_json::json;
 use serenity::{
     ChannelId, ComponentInteraction, Context, CreateAttachment, CreateEmbed, CreateEmbedFooter,
     CreateMessage, EditMessage, EditThread, GetMessages, GuildId, Message, MessageId, UserId,
@@ -733,6 +732,27 @@ fn segundos_restantes(ate: Instant) -> u64 {
         .div_ceil(1000) as u64
 }
 
+/// Quem pediu a exportação e onde (o clique no Discord ou o site).
+pub struct Quem {
+    pub canal: ChannelId,
+    pub guild: Option<serenity::GuildId>,
+    pub user: serenity::User,
+    pub member: Option<serenity::Member>,
+}
+
+/// Finalizar pelo site (`site/rotas/staff.js`): a mesma exportação do botão. Devolve as respostas.
+pub async fn finalizar_pelo_site(ctx: &Context, dados: &Dados, quem: Quem) -> Vec<String> {
+    let r = Resposta::do_site(ctx.http.clone());
+    match exportar(ctx, dados, &quem, &r).await {
+        Ok(_) => {}
+        Err(erro) => {
+            tracing::error!(%erro, "erro fatal ao exportar denúncia pelo site");
+            r.dizer("❌ Ocorreu um erro fatal ao exportar a denúncia. O arquivamento pode não ter sido concluído.").await;
+        }
+    }
+    r.respostas()
+}
+
 pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Result<(), Erro> {
     let r = Resposta::de(ctx.http.clone(), c.id, &c.token);
     r.adiar().await;
@@ -765,7 +785,13 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(user);
-    let resultado = exportar(ctx, dados, c, &r).await;
+    let quem = Quem {
+        canal: c.channel_id,
+        guild: c.guild_id,
+        user: c.user.clone(),
+        member: c.member.clone(),
+    };
+    let resultado = exportar(ctx, dados, &quem, &r).await;
     let espera = match resultado {
         Ok(Some(())) => Some(ESPERA_ENTRE_USOS),
         Ok(None) => None,
@@ -790,13 +816,6 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         .unwrap_or_else(|e| e.into_inner())
         .remove(&user);
     Ok(())
-}
-
-async fn seguir(ctx: &Context, c: &ComponentInteraction, texto: &str) {
-    let _ = ctx
-        .http
-        .create_followup_message(&c.token, &json!({ "content": texto, "flags": 64 }), vec![])
-        .await;
 }
 
 fn motivo_da_falha(codigo: Option<isize>, erro: &serenity::Error) -> String {
@@ -828,10 +847,10 @@ pub(crate) fn codigo(erro: &serenity::Error) -> Option<isize> {
 async fn exportar(
     ctx: &Context,
     dados: &Dados,
-    c: &ComponentInteraction,
+    c: &Quem,
     r: &Resposta,
 ) -> Result<Option<()>, Erro> {
-    let canal = c.channel_id;
+    let canal = c.canal;
     let topico = match canal.to_channel(ctx).await {
         Ok(serenity::Channel::Guild(g)) if g.thread_metadata.is_some() => g,
         _ => {
@@ -840,7 +859,7 @@ async fn exportar(
             return Ok(None);
         }
     };
-    let Some(guild) = c.guild_id else {
+    let Some(guild) = c.guild else {
         return Ok(None);
     };
     let Some(config) = dados.banco.config_do_servidor(guild.get()).await? else {
@@ -1222,10 +1241,7 @@ async fn exportar(
                 avisado = enviar(false).await.is_ok();
             }
             if !avisado {
-                seguir(
-                    ctx,
-                    c,
-                    &format!(
+                r.seguir(&format!(
                         "⚠️ Aviso: Não foi possível enviar a DM para o denunciante. Motivo: **{}** O staff tem acesso total aos arquivos no canal de logs.",
                         motivo_da_falha(cod, &erro)
                     ),
@@ -1296,7 +1312,7 @@ async fn exportar(
         .await?;
         fechar_espelhos(ctx, &d, motivo).await;
     } else {
-        seguir(ctx, c, "⚠️ A denúncia foi exportada, mas o bot não conseguiu trancar o tópico. Ela continuará aberta no site.").await;
+        r.seguir("⚠️ A denúncia foi exportada, mas o bot não conseguiu trancar o tópico. Ela continuará aberta no site.").await;
     }
     drop(pasta);
     Ok(Some(()))

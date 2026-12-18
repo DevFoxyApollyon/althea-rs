@@ -220,7 +220,7 @@ pub(crate) async fn acoes(
         .await
 }
 
-async fn carregar(
+pub(crate) async fn carregar(
     ctx: &serenity::Context,
     dados: &Dados,
     guild: GuildId,

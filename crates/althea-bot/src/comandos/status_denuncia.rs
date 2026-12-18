@@ -63,6 +63,9 @@ pub struct Resposta {
     http: Arc<Http>,
     alvo: Option<(InteractionId, String)>,
     adiada: AtomicBool,
+    /// Pelo site (`criarInteracaoSite`): guarda o que seria respondido no Discord.
+    coleta: Option<std::sync::Mutex<Vec<String>>>,
+    modal_aberto: AtomicBool,
 }
 
 impl Resposta {
@@ -71,6 +74,8 @@ impl Resposta {
             http,
             alvo: Some((id, token.to_owned())),
             adiada: AtomicBool::new(false),
+            coleta: None,
+            modal_aberto: AtomicBool::new(false),
         }
     }
 
@@ -79,7 +84,58 @@ impl Resposta {
             http,
             alvo: None,
             adiada: AtomicBool::new(true),
+            coleta: None,
+            modal_aberto: AtomicBool::new(false),
         }
+    }
+
+    /// Para o site: nada vai ao Discord, as respostas ficam guardadas.
+    pub fn do_site(http: Arc<Http>) -> Self {
+        Self {
+            http,
+            alvo: None,
+            adiada: AtomicBool::new(false),
+            coleta: Some(std::sync::Mutex::default()),
+            modal_aberto: AtomicBool::new(false),
+        }
+    }
+
+    fn guardar(&self, texto: &str) -> bool {
+        let Some(c) = &self.coleta else { return false };
+        let t = texto.trim();
+        if !t.is_empty() {
+            c.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(t.to_owned());
+        }
+        true
+    }
+
+    /// O que foi respondido (só pelo site).
+    pub fn respostas(&self) -> Vec<String> {
+        self.coleta
+            .as_ref()
+            .map(|c| c.lock().unwrap_or_else(|e| e.into_inner()).clone())
+            .unwrap_or_default()
+    }
+
+    /// O fluxo abriu um formulário (só pelo site).
+    pub fn abriu_modal(&self) -> bool {
+        self.modal_aberto.load(Ordering::SeqCst)
+    }
+
+    /// Mensagem a mais, só para quem clicou (`followUp`).
+    pub async fn seguir(&self, texto: &str) {
+        if self.guardar(texto) {
+            return;
+        }
+        let Some((_, token)) = &self.alvo else {
+            return;
+        };
+        let _ = self
+            .http
+            .create_followup_message(token, &json!({ "content": texto, "flags": 64 }), vec![])
+            .await;
     }
 
     pub async fn adiar(&self) {
@@ -101,6 +157,9 @@ impl Resposta {
     }
 
     pub async fn dizer(&self, texto: &str) {
+        if self.guardar(texto) {
+            return;
+        }
         let Some((id, token)) = &self.alvo else {
             return;
         };
@@ -125,6 +184,9 @@ impl Resposta {
 
     /// Responde com um corpo pronto (embeds, componentes), sempre só para quem clicou.
     pub async fn corpo(&self, mut corpo: serde_json::Value) {
+        if self.guardar(corpo["content"].as_str().unwrap_or_default()) {
+            return;
+        }
         let Some((id, token)) = &self.alvo else {
             return;
         };
@@ -149,6 +211,10 @@ impl Resposta {
     }
 
     pub async fn modal(&self, modal: &serde_json::Value) -> Result<(), serenity::Error> {
+        if self.coleta.is_some() {
+            self.modal_aberto.store(true, Ordering::SeqCst);
+            return Ok(());
+        }
         let Some((id, token)) = &self.alvo else {
             return Ok(());
         };
@@ -929,7 +995,26 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         url_clicada: c.message.link(),
     };
     match c.data.custom_id.as_str() {
-        "reivindicar" => reivindicar(ctx, dados, &acao, &r).await,
+        "reivindicar" => {
+            let cargos = c
+                .member
+                .as_ref()
+                .map(|m| m.roles.clone())
+                .unwrap_or_default();
+            if !crate::reivindicacao::bloqueada(
+                ctx,
+                dados,
+                guild,
+                c.channel_id,
+                c.user.id.get(),
+                &cargos,
+                &r,
+            )
+            .await
+            {
+                reivindicar(ctx, dados, &acao, &r).await;
+            }
+        }
         "add_player" => abrir_add_player(ctx, dados, &acao, &r).await,
         s @ ("analiser" | "aceitar" | "recusar") => mudar_status(ctx, dados, &acao, &r, s).await,
         id if id.starts_with(PREFIXO_LOG_RECUSAR) => {
@@ -947,6 +1032,61 @@ pub async fn botao(ctx: &Context, dados: &Dados, c: &ComponentInteraction) -> Re
         _ => {}
     }
     Ok(())
+}
+
+/// Ação feita pelo site (`site/rotas/staff.js`): a mesma regra do botão do Discord.
+/// `campos` (acusado, motivo, data) só no aceite. Devolve o que seria respondido.
+#[allow(clippy::too_many_arguments, reason = "o que o botão do Discord traria")]
+pub async fn acao_pelo_site(
+    ctx: &Context,
+    dados: &Dados,
+    guild_id: u64,
+    topico: ChannelId,
+    user: &serenity::User,
+    membro: &serenity::Member,
+    clicada: Option<Message>,
+    url_clicada: String,
+    acao: &str,
+    campos: (&str, &str, &str),
+) -> Vec<String> {
+    let staff = Staff::de_membro(user, Some(membro));
+    let a = Acao {
+        guild_id,
+        topico,
+        staff,
+        clicada,
+        url_clicada,
+    };
+    let r = Resposta::do_site(ctx.http.clone());
+    match acao {
+        "reivindicar" => {
+            if !crate::reivindicacao::bloqueada(
+                ctx,
+                dados,
+                guild_id,
+                topico,
+                user.id.get(),
+                &membro.roles,
+                &r,
+            )
+            .await
+            {
+                reivindicar(ctx, dados, &a, &r).await;
+            }
+        }
+        "aceitar" => {
+            mudar_status(ctx, dados, &a, &r, "aceitar").await;
+            if r.abriu_modal() {
+                let r2 = Resposta::do_site(ctx.http.clone());
+                punicao(ctx, dados, &a, &r2, campos.0, campos.1, campos.2).await;
+                return r2.respostas();
+            }
+        }
+        "analisar" => mudar_status(ctx, dados, &a, &r, "analiser").await,
+        "recusar" => mudar_status(ctx, dados, &a, &r, "recusar").await,
+        _ => {}
+    }
+    r.respostas()
 }
 
 pub async fn modal(ctx: &Context, dados: &Dados, m: &ModalInteraction) -> Result<(), Erro> {

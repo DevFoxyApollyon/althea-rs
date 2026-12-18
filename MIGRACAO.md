@@ -25,7 +25,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
-| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | 🟡 8a: base do site (cabeçalhos de segurança, cookie de sessão igual ao do Node, login pelo Discord, sair, proteção contra enxurrada, origem, limites, bloqueado, `/api/site`, `/api/sessoes`, telas com endereço por versão). Falta o resto das rotas `/api`, Ao vivo, push e `/admin` |
+| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | 🟡 8a: base do site (cabeçalhos de segurança, cookie de sessão igual ao do Node, login pelo Discord, sair, proteção contra enxurrada, origem, limites, bloqueado, `/api/site`, `/api/sessoes`, telas com endereço por versão). 8b: acesso, categorias, denúncias (listas, caso, mensagens, arquivos, abrir, avaliar, identificar), staff (ações, finalizar, notas, números, auditoria, ranking), Ao vivo e tempo real por SSE (change streams: precisa de replica set, como o Atlas). Falta: chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | |
 | 10 | Troca na Square Cloud | uma semana sem diferença |
 
@@ -94,9 +94,9 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 - [ ] `services/bloqueioBot.js` 🟡 (`bloqueio.rs`: barra comandos, botões e formulários, e bloqueia quem tira o dono; a lista na tela vem com o site, etapa 8)
 - [ ] `services/ponteSamp/aceite.js` 🟡 `ponte/alvos.rs` e `ponte/punicao.rs`: `montarAlvos`, `registrarAceite`, mensagens, `refazerJogadores`, `voltarParaCadeiaStaff`, `reclassificarFila`, `refazerSemJogador` e `fecharBansJaSetados` (ao ligar)
-- [ ] `services/ponteSamp/acessoAdmin.js` ⏳
+- [x] `services/ponteSamp/acessoAdmin.js` ✅ (`site/acesso_admin.rs`)
 - [x] `services/ponteSamp/alertasGm.js` → `ponte/alertas.rs` (selo, IP bloqueado e devoluções chegam pelos eventos da API)
-- [ ] `services/ponteSamp/aoVivo.js` ⏳
+- [x] `services/ponteSamp/aoVivo.js` ✅ (`site/eventos.rs`, avisos pelos change streams do MongoDB)
 - [x] `services/ponteSamp/avisoOrganizacao.js` ✅ `ponte/organizacao.rs` e `ponte/aviso.rs` (`punicaoLegivel` em `motivos.rs`)
 - [ ] `services/ponteSamp/chaveMestra.js` ⏳
 - [x] `services/ponteSamp/cifra.js` ✅ althea-cifra
@@ -118,10 +118,10 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Site: servidor e rotas
 
-- [ ] `site/acesso.js` ⏳
-- [ ] `site/categorias.js` ⏳
-- [ ] `site/configSite.js` ⏳
-- [ ] `site/interacaoSite.js` ⏳
+- [x] `site/acesso.js` ✅ (`site/acesso.rs`; somente leitura por `task_local`, cache limpo quando cargos/apelido mudam)
+- [x] `site/categorias.js` ✅ (`site/categorias.rs`)
+- [x] `site/configSite.js` ✅ (`site/categorias.rs`)
+- [x] `site/interacaoSite.js` ✅ (`site/interacao.rs` e `Resposta::do_site`: o site chama as mesmas funções dos botões)
 - [ ] `site/ponte/admin.js` ⏳
 - [x] `site/ponte/apiGamemode.js` ✅ API da gamemode (althea-api)
 - [ ] `site/ponte/repasseGm.js` ⏳
@@ -134,14 +134,14 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `site/rotas/chat.js` ⏳
 - [ ] `site/rotas/chatSala.js` ⏳
 - [ ] `site/rotas/comum.js` 🟡 (`ErroHttp`, `criarLimitador` e `infoPublicaDoSite` em `site/`)
-- [ ] `site/rotas/denuncias.js` ⏳
+- [x] `site/rotas/denuncias.js` ✅ (`site/denuncias.rs`, com o tempo real por SSE)
 - [ ] `site/rotas/gestao.js` ⏳
-- [ ] `site/rotas/identificacao.js` ⏳
+- [x] `site/rotas/identificacao.js` ✅ (`site/denuncias.rs`)
 - [ ] `site/rotas/jogadores.js` ⏳
 - [ ] `site/rotas/motivosPonte.js` ⏳
 - [ ] `site/rotas/painelBot.js` ⏳
 - [ ] `site/rotas/rascunho.js` ⏳
-- [ ] `site/rotas/staff.js` ⏳
+- [x] `site/rotas/staff.js` ✅ (`site/staff.rs`)
 - [ ] `site/rotas/sugestoes.js` ⏳
 - [ ] `site/rotas/teste.js` ⏳
 - [x] `site/servidor.js` ✅ (`site/mod.rs`; o push do IP novo vem com `site/push.js`)
@@ -203,7 +203,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 
 ### Banco (models)
 
-- [ ] `models/AcessoCaso.js` ⏳
+- [x] `models/AcessoCaso.js` ✅
 - [ ] `models/AvisoSite.js` ⏳
 - [ ] `models/BatimentoBot.js` ⏳
 - [x] `models/BloqueioBot.js` ✅ (`bloqueio.rs`)
@@ -215,7 +215,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/ChatSinalizacao.js` ⏳
 - [ ] `models/ChavePush.js` ⏳
 - [x] `models/Config.js` ✅ leitura em `servidor.rs` (gravar vem com o painel, etapa 6)
-- [ ] `models/ConfigSite.js` ⏳
+- [x] `models/ConfigSite.js` ✅
 - [ ] `models/Denuncia.js` 🟡 criação igual ao mongoose (padrões, +45 dias, createdAt). Os avisos ao site em tempo real (`eventosDenuncia`) vêm com o site (etapa 8)
 - [ ] `models/DenunciaMensagem.js` 🟡 registro das mensagens iniciais
 - [ ] `models/DenunciaStaff.js` ⏳
@@ -224,9 +224,9 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [ ] `models/LoginSite.js` ⏳
 - [ ] `models/MetaStaff.js` ⏳
 - [ ] `models/ModerationAction.js` 🟡 gravação ✅ (mesmos campos, semana e retenção); consultas do rank na etapa 5
-- [ ] `models/NotaInterna.js` ⏳
+- [x] `models/NotaInterna.js` ✅
 - [x] `models/PainelHistorico.js` ✅ (gravado pelo /painel; o site lê na etapa 8)
-- [ ] `models/PonteAcessoAdmin.js` ⏳
+- [x] `models/PonteAcessoAdmin.js` ✅
 - [ ] `models/PonteCodigo.js` ⏳
 - [ ] `models/PonteConexaoGm.js` ⏳
 - [ ] `models/PonteEventoGm.js` ⏳
@@ -251,7 +251,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/alertaMotivoCritico.js` ✅ `denuncia_envio.rs`
 - [x] `utils/arquivosTemp.js` ✅
 - [x] `utils/atualizarStatus.js` ✅ (texto conferido com o Node)
-- [ ] `utils/avisoPendentesAnteriores.js` ⏳
+- [x] `utils/avisoPendentesAnteriores.js` ✅ (`reivindicacao.rs`, no botão e no site)
 - [x] `utils/avisoResposta.js` ✅ (`mensagens.rs`)
 - [ ] `utils/batimento.js` ⏳
 - [x] `utils/commands.js` ✅ `!rank`, `!denuncia`, `!painel` e `!status`
@@ -285,7 +285,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `utils/senhaStaff.js` → `senha.rs` (scrypt igual ao Node; o hash do Node confere no Rust)
 - [ ] `utils/smartCache.js` ⏳
 - [x] `utils/strikeWords.js` ✅ (`strikes.rs`)
-- [ ] `utils/testesObrigatorios.js` ⏳
+- [x] `utils/testesObrigatorios.js` ✅ (`reivindicacao.rs`)
 - [x] `utils/userSyncAndNotify.js` ✅ DM ao acusado e troca de apelido (`membros.rs`)
 - [x] `utils/usuariosIsentos.js` ✅ `isentos.rs` (ler, normalizar e salvar)
 - [x] `utils/validacaoDenuncia.js` ✅ `validacao.rs`, conferido contra o Node em 62 textos (fixtures/vetores_validacao_denuncia.json)

@@ -36,6 +36,43 @@ pub struct EnvioFormulario {
     /// Campos de texto: custom_id → valor.
     pub campos: HashMap<String, String>,
     pub anexos: Vec<Anexo>,
+    /// Pelo site: as respostas ficam guardadas em vez de ir ao Discord.
+    pub site: Coleta,
+}
+
+/// Respostas guardadas de um envio feito pelo site (`criarInteracaoSite`).
+#[derive(Clone, Default)]
+pub struct Coleta(pub Option<std::sync::Arc<std::sync::Mutex<Vec<String>>>>);
+
+impl Coleta {
+    pub fn nova() -> Self {
+        Self(Some(std::sync::Arc::default()))
+    }
+
+    pub fn respostas(&self) -> Vec<String> {
+        self.0
+            .as_ref()
+            .map(|c| c.lock().unwrap_or_else(|e| e.into_inner()).clone())
+            .unwrap_or_default()
+    }
+}
+
+impl PartialEq for Coleta {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Coleta {}
+
+impl std::fmt::Debug for Coleta {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() {
+            "Coleta(site)"
+        } else {
+            "Coleta"
+        })
+    }
 }
 
 fn id(v: &Value) -> Option<u64> {
@@ -141,6 +178,7 @@ impl EnvioFormulario {
             custom_id: dados.get("custom_id")?.as_str()?.to_owned(),
             campos,
             anexos,
+            site: Coleta::default(),
         })
     }
 
@@ -150,6 +188,9 @@ impl EnvioFormulario {
 
     /// "Pensando..." só para quem enviou (`deferReply` efêmero).
     pub async fn adiar(&self, http: &serenity::Http) -> serenity::Result<()> {
+        if self.site.0.is_some() {
+            return Ok(());
+        }
         http.create_interaction_response(
             serenity::InteractionId::new(self.interacao_id),
             &self.token,
@@ -161,6 +202,15 @@ impl EnvioFormulario {
 
     /// Troca a resposta (`editReply`).
     pub async fn editar(&self, http: &serenity::Http, texto: &str) -> serenity::Result<()> {
+        if let Some(c) = &self.site.0 {
+            let t = texto.trim();
+            if !t.is_empty() {
+                c.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(t.to_owned());
+            }
+            return Ok(());
+        }
         http.edit_original_interaction_response(&self.token, &json!({ "content": texto }), vec![])
             .await
             .map(|_| ())

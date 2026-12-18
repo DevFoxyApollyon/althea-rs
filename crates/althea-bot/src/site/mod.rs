@@ -5,9 +5,17 @@
 //! O site só liga com `SITE_URL`, `CLIENT_ID`, `CLIENT_SECRET` e `SESSION_SECRET`. Sem
 //! eles, só as telas e a API da gamemode respondem.
 
+pub mod acesso;
+pub mod acesso_admin;
+pub mod categorias;
+pub mod comum;
+pub mod denuncias;
+pub mod eventos;
+pub mod interacao;
 pub mod protecao;
 pub mod sessao;
 pub mod sessoes;
+pub mod staff;
 #[cfg(test)]
 mod testes_http;
 
@@ -195,6 +203,7 @@ impl Site {
 pub fn iniciar(site: &SiteEstado) {
     let s = Arc::clone(site);
     tokio::spawn(async move { s.sessoes.carregar(s.dados).await });
+    eventos::iniciar(site.dados);
     let p = Arc::clone(&site.protecao);
     tokio::spawn(async move {
         let mut intervalo = tokio::time::interval(std::time::Duration::from_secs(5 * 60));
@@ -779,12 +788,18 @@ async fn api_site(State(site): State<SiteEstado>) -> Json<Value> {
 }
 
 /// A guarda das rotas `/api`: precisa estar logado, e nada fica em cache.
-async fn guarda_da_api(req: Request, next: Next) -> Response {
+async fn guarda_da_api(State(site): State<SiteEstado>, req: Request, next: Next) -> Response {
     if req.extensions().get::<Usuario>().is_none() {
         return ErroHttp::novo(401, "Entre com sua conta do Discord para continuar.")
             .into_response();
     }
-    let mut r = next.run(req).await;
+    // Categorias salvas pelo responsável precisam estar em memória.
+    categorias::garantir(site.dados).await;
+    let pedido = acesso::Pedido {
+        metodo: req.method().as_str().to_owned(),
+        caminho: req.uri().path().to_owned(),
+    };
+    let mut r = acesso::PEDIDO.scope(pedido, next.run(req)).await;
     r.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     r
@@ -879,8 +894,13 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
     if site.config.is_some() {
         let api_site_rotas: Router<SiteEstado> = Router::new()
             .merge(sessoes::rotas())
+            .merge(denuncias::rotas())
+            .merge(staff::rotas())
             .fallback(api_nao_encontrada)
-            .layer(middleware::from_fn(guarda_da_api));
+            .layer(middleware::from_fn_with_state(
+                Arc::clone(&site),
+                guarda_da_api,
+            ));
         rotas = rotas
             .route("/auth/entrar", get(entrar))
             .route("/auth/retorno", get(retorno))

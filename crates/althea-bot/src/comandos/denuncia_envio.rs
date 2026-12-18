@@ -317,6 +317,13 @@ pub async fn tratar(ctx: &Context, dados: &Dados, envio: EnvioFormulario) {
     }
 }
 
+/// Abrir denúncia pelo site (`POST /api/denuncias`): o mesmo processamento do formulário
+/// do Discord. `envio.site` precisa ser uma [`crate::formulario::Coleta::nova`].
+pub async fn tratar_pelo_site(ctx: &Context, dados: &Dados, envio: EnvioFormulario) -> Vec<String> {
+    tratar(ctx, dados, envio.clone()).await;
+    envio.site.respostas()
+}
+
 async fn responder(ctx: &Context, envio: &EnvioFormulario, texto: &str) -> Result<(), Erro> {
     envio.editar(&ctx.http, texto).await?;
     Ok(())

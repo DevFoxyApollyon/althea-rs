@@ -415,6 +415,26 @@ type Restricao = (Instant, bool, HashSet<String>);
 static RESTRICOES: LazyLock<Mutex<HashMap<u64, Restricao>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// `registrarTopicoRestrito`: atualiza a restrição guardada do tópico.
+pub fn registrar_topico_restrito(
+    thread: u64,
+    criado_por: &str,
+    acusados: &[String],
+    restrito: bool,
+) {
+    let mut a: HashSet<String> = acusados.iter().cloned().collect();
+    a.insert(criado_por.to_owned());
+    a.remove("");
+    let mut cache = RESTRICOES.lock().unwrap_or_else(|e| e.into_inner());
+    if cache.len() >= 300
+        && !cache.contains_key(&thread)
+        && let Some(k) = cache.keys().next().copied()
+    {
+        cache.remove(&k);
+    }
+    cache.insert(thread, (Instant::now(), restrito, a));
+}
+
 /// `obterRestricaoTopico` (cache de 1 hora, até 300 tópicos).
 async fn restricao(dados: &Dados, thread: ChannelId) -> (bool, HashSet<String>) {
     if let Some((em, r, a)) = RESTRICOES
