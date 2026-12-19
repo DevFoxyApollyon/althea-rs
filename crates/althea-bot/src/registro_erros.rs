@@ -143,10 +143,13 @@ impl<S: Subscriber> Layer<S> for Camada {
 
 /// Liga os logs (como `althea_api::logs::iniciar`) e a cópia dos erros e avisos.
 pub fn iniciar_logs(formato: FormatoLog) {
-    let filtro = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let filtro =
+        EnvFilter::try_new(crate::log_bonito::filtro()).unwrap_or_else(|_| EnvFilter::new("info"));
     let registro = tracing_subscriber::registry().with(filtro).with(Camada);
     match formato {
-        FormatoLog::Texto => registro.with(fmt::layer().with_target(false)).init(),
+        FormatoLog::Texto => registro
+            .with(fmt::layer().event_format(crate::log_bonito::Bonito))
+            .init(),
         FormatoLog::Json => registro
             .with(fmt::layer().with_target(false).json().flatten_event(true))
             .init(),

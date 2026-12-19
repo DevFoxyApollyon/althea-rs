@@ -11,7 +11,7 @@
 #
 # O zip leva o projeto sem target/ (a Square Cloud compila com cargo), as telas (web/), um
 # squarecloud.app próprio do bot e o .env da hospedagem: igual ao do Node, com o endereço público
-# do site, PORT=80, log em JSON e SEM registrar comandos (ALTHEA_REGISTRAR_COMANDOS=0).
+# do site, PORT=80, log em texto e SEM registrar comandos (ALTHEA_REGISTRAR_COMANDOS=0).
 # O zip contém segredos: não compartilhe nem suba no git.
 param(
     [string]$Env = '',
@@ -84,7 +84,7 @@ try {
     # O .env inteiro (comentários inclusive), trocando só o que é da hospedagem.
     $trocadas = '^\s*(SITE_URL|SITE_PORT|PORT|LOG_FORMATO|RUST_LOG|ALTHEA_REGISTRAR_COMANDOS|ALTHEA_SITE_DIR)\s*='
     $linhas = @([IO.File]::ReadAllLines($Env) | Where-Object { $_ -notmatch $trocadas }) + @(
-        "SITE_URL=$url", 'PORT=80', 'LOG_FORMATO=json', 'RUST_LOG=info',
+        "SITE_URL=$url", 'PORT=80', 'LOG_FORMATO=texto', 'RUST_LOG=info',
         # Registrar comandos é decisão do passo 6 do checklist, nunca automático.
         'ALTHEA_REGISTRAR_COMANDOS=0'
     )

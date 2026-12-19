@@ -21,6 +21,7 @@ mod espelhos;
 mod estado;
 mod formulario;
 mod isentos;
+mod log_bonito;
 mod membros;
 mod memoria;
 mod mensagens;
@@ -434,8 +435,10 @@ async fn eventos(
                     .commands
                     .iter()
                     .map(|c| format!("/{}", c.name))
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
                     .collect::<Vec<_>>()
-                    .join(", "),
+                    .join(" "),
                 "BOT ONLINE"
             );
         }

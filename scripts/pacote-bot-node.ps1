@@ -83,7 +83,7 @@ try {
     # O .env inteiro (comentários inclusive), trocando só o que é da hospedagem.
     $trocadas = '^\s*(SITE_URL|SITE_PORT|PORT|LOG_FORMATO|RUST_LOG|ALTHEA_REGISTRAR_COMANDOS|ALTHEA_SITE_DIR)\s*='
     $linhas = @([IO.File]::ReadAllLines($Env) | Where-Object { $_ -notmatch $trocadas }) + @(
-        "SITE_URL=$url", 'PORT=80', 'LOG_FORMATO=json', 'RUST_LOG=info',
+        "SITE_URL=$url", 'PORT=80', 'LOG_FORMATO=texto', 'RUST_LOG=info',
         # Registrar comandos é decisão do passo 6 do checklist, nunca automático.
         'ALTHEA_REGISTRAR_COMANDOS=0'
     )

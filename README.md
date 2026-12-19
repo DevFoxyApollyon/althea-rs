@@ -236,7 +236,7 @@ O script gera `althea-bot-squarecloud.zip`, com:
 - as telas;
 - um `squarecloud.app` próprio: Rust, 3000 MB, subdomínio `althea-denuncias`,
   `START=cargo run --release --locked -p althea-bot --bin althea`;
-- o `.env` do Node ajustado para a hospedagem: `SITE_URL`, `PORT=80`, log em JSON e
+- o `.env` do Node ajustado para a hospedagem: `SITE_URL`, `PORT=80`, log em texto (hora de Brasília, um ícone por nível) e
   **`ALTHEA_REGISTRAR_COMANDOS=0`**.
 
 O script só monta o zip. **O zip contém os segredos do `.env`: não compartilhe e não suba no

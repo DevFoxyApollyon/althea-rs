@@ -53,7 +53,7 @@ cargo run --release -p althea-bot --bin althea -- restaurar-backup
 ```
 
 Por padrão ele usa `..\althea\.env`, o mesmo do Node. O `.env` do zip troca só `SITE_URL`
-(endereço público), `PORT=80`, `LOG_FORMATO=json`, `RUST_LOG=info` e
+(endereço público), `PORT=80`, `LOG_FORMATO=texto`, `RUST_LOG=info` e
 `ALTHEA_REGISTRAR_COMANDOS=0`. O script recusa o `.env` se faltar `DISCORD_TOKEN`, `MONGODB_URI`,
 `SECONDARY_DB_URI`, `CLIENT_ID`, `CLIENT_SECRET`, `SESSION_SECRET` ou `OWNER_DISCORD_ID`.
 
