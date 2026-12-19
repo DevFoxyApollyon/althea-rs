@@ -511,11 +511,10 @@ async fn eventos(
             }
             if let serenity::Interaction::Component(c) = interaction
                 && comandos::denuncia::e_botao(&c.data.custom_id)
+                && let Err(erro) = comandos::denuncia::botao(ctx, dados, c).await
             {
-                if let Err(erro) = comandos::denuncia::botao(ctx, dados, c).await {
-                    dados.metricas().erro(Instant::now());
-                    tracing::warn!(%erro, botao = %c.data.custom_id, "botão da denúncia falhou");
-                }
+                dados.metricas().erro(Instant::now());
+                tracing::warn!(%erro, botao = %c.data.custom_id, "botão da denúncia falhou");
             }
             if let serenity::Interaction::Component(c) = interaction
                 && comandos::status_denuncia::e_botao(&c.data.custom_id)
