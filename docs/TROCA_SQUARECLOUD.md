@@ -79,7 +79,7 @@ duas saídas. Cada uma é decisão do dono:
 ### 5. Subir o zip
 
 Suba `althea-bot-squarecloud.zip` como app novo. A Square Cloud compila com
-`cargo run --release --locked`, e a primeira compilação demora. O projeto pede Rust 1.85 ou mais
+`cargo run --release --locked`, e a primeira compilação demora. O projeto pede Rust 1.88 ou mais
 novo (edition 2024). Se o log da compilação reclamar da versão, pare e confira o
 `VERSION` do runtime.
 

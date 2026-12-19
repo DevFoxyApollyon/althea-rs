@@ -28,3 +28,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      # O que a Square Cloud roda (START do scripts/pacote-bot.ps1).
+      - run: cargo build --release --locked -p althea-bot --bin althea
+
+  # Versão mínima do Rust (rust-version do Cargo.toml): let chains da edition 2024.
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked --workspace --all-targets
