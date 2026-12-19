@@ -357,3 +357,16 @@ mod testes_meses {
         assert_eq!(adicionar_meses_ms(base, 6), alvo);
     }
 }
+
+/// Cliente HTTP do Discord e dos downloads. Na hospedagem, conexão parada no pool é cortada
+/// pela rede sem aviso, e reaproveitá-la dá "Error while sending HTTP request": por isso a
+/// conexão parada há 20 s é descartada, o TCP manda keepalive e conectar tem prazo.
+pub fn cliente_http() -> reqwest::Client {
+    reqwest::Client::builder()
+        .use_rustls_tls()
+        .pool_idle_timeout(std::time::Duration::from_secs(20))
+        .tcp_keepalive(std::time::Duration::from_secs(15))
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+}

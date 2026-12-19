@@ -125,7 +125,7 @@ impl Dados {
             dms: crate::dm::PausaDeDms::default(),
             aceites_abertos: Mutex::new(HashMap::new()),
             envios_unicos: std::sync::Arc::new(Mutex::new(std::collections::HashSet::new())),
-            http: reqwest::Client::new(),
+            http: crate::util::cliente_http(),
         }
     }
 

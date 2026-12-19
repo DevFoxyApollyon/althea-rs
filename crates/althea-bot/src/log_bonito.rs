@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! 00:14:36 │ BANCO    │ ✅ banco conectado · secundario: true
-//! 00:14:39 │ BOT      │ ⚠️ comandos de barra NÃO registrados ...
+//! 00:14:39 │ BOT      │ ⚠️ Thread espelho não encontrada · espelho: 1583...
 //! ```
 //!
 //! `LOG_HORA=0` tira a hora (a Square Cloud já mostra a dela); `LOG_CORES=0` tira as cores.

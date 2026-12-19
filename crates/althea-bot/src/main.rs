@@ -20,6 +20,7 @@ mod dm;
 mod espelhos;
 mod estado;
 mod formulario;
+mod indices;
 mod isentos;
 mod log_bonito;
 mod membros;
@@ -49,7 +50,7 @@ mod validacao;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use althea_api::VERSAO;
 use poise::serenity_prelude as serenity;
@@ -159,6 +160,13 @@ async fn main() -> ExitCode {
                 ),
                 Err(erro) => tracing::error!("Não foi possível aplicar os prazos do banco: {erro}"),
             }
+            // Depois dos prazos: os índices que o Node criava pelos schemas (indices.rs).
+            let mut bancos = vec![&principal];
+            if let Some(s) = &secundario {
+                bancos.push(s);
+            }
+            let (criados, existiam, recusados) = indices::garantir(&bancos).await;
+            tracing::info!(criados, existiam, recusados, "Índices do banco conferidos");
         });
     }
     let gm = match althea_api::montar_gm_direto(&api.ponte).await {
@@ -240,7 +248,10 @@ async fn main() -> ExitCode {
         | serenity::GatewayIntents::GUILD_MESSAGE_REACTIONS
         | serenity::GatewayIntents::GUILD_MEMBERS
         | serenity::GatewayIntents::GUILD_MODERATION;
-    let mut cliente = match serenity::ClientBuilder::new(&bot.token, intents)
+    let http_discord = serenity::HttpBuilder::new(&bot.token)
+        .client(util::cliente_http())
+        .build();
+    let mut cliente = match serenity::ClientBuilder::new_with_http(http_discord, intents)
         .framework(framework)
         .raw_event_handler(EventosCrus { dados })
         .await
@@ -358,8 +369,8 @@ fn registrar_comandos(
     guild: Option<u64>,
 ) {
     if !registrar {
-        tracing::warn!(
-            "comandos de barra NÃO registrados (ALTHEA_REGISTRAR_COMANDOS não é 1): com o token de produção, registrar editaria os comandos do bot em Node"
+        tracing::info!(
+            "Comandos de barra: valem os já registrados no Discord (ALTHEA_REGISTRAR_COMANDOS=1 registra de novo ao ligar)"
         );
         return;
     }
@@ -425,22 +436,40 @@ async fn eventos(
             saude_banco::iniciar(ctx.clone(), dados);
             memoria::iniciar(dados);
             batimento::iniciar(dados);
-            let guilds = &data_about_bot.guilds;
-            tracing::info!(
-                bot = %data_about_bot.user.name,
-                versao = VERSAO,
-                servidores = guilds.len(),
-                comandos = %framework
-                    .options
-                    .commands
+            // Os nomes dos servidores chegam logo depois do Ready (no cache): o resumo espera um
+            // pouco para listar cada um pelo nome.
+            let ids: Vec<serenity::GuildId> = data_about_bot.guilds.iter().map(|g| g.id).collect();
+            let comandos: Vec<(String, String)> = framework
+                .options
+                .commands
+                .iter()
+                .map(|c| {
+                    (
+                        c.name.to_string(),
+                        c.description.as_deref().unwrap_or_default().to_owned(),
+                    )
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+                .into_iter()
+                .collect();
+            let nome_bot = data_about_bot.user.name.clone();
+            let cache = std::sync::Arc::clone(&ctx.cache);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let servidores: Vec<(String, u64)> = ids
                     .iter()
-                    .map(|c| format!("/{}", c.name))
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .into_iter()
-                    .collect::<Vec<_>>()
-                    .join(" "),
-                "BOT ONLINE"
-            );
+                    .map(|id| {
+                        let nome = cache
+                            .guild(*id)
+                            .map_or_else(|| "(sem nome no cache)".to_owned(), |g| g.name.clone());
+                        (nome, id.get())
+                    })
+                    .collect();
+                tracing::info!(
+                    "{}",
+                    resumo_online(&nome_bot, VERSAO, &servidores, &comandos)
+                );
+            });
         }
         serenity::FullEvent::GuildMemberUpdate {
             old_if_available,
@@ -678,6 +707,30 @@ async fn eventos(
     Ok(())
 }
 
+/// O resumo do BOT ONLINE: um item por linha, alinhado com a coluna da mensagem do log.
+fn resumo_online(
+    bot: &str,
+    versao: &str,
+    servidores: &[(String, u64)],
+    comandos: &[(String, String)],
+) -> String {
+    const RECUO: &str = "             ";
+    let mut texto = format!("BOT ONLINE: {bot} (versão {versao})");
+    texto.push_str(&format!("\n{RECUO}Servidores ({}):", servidores.len()));
+    for (nome, id) in servidores {
+        texto.push_str(&format!("\n{RECUO}  • {nome} ({id})"));
+    }
+    texto.push_str(&format!("\n{RECUO}Comandos ({}):", comandos.len()));
+    for (nome, descricao) in comandos {
+        if descricao.is_empty() {
+            texto.push_str(&format!("\n{RECUO}  • /{nome}"));
+        } else {
+            texto.push_str(&format!("\n{RECUO}  • /{nome} — {descricao}"));
+        }
+    }
+    texto
+}
+
 /// Eventos que o serenity não consegue ler (o formulário de denúncia com o campo de
 /// arquivos chega assim; ver `formulario.rs`).
 struct EventosCrus {
@@ -750,5 +803,34 @@ async fn sinal_de_parada() {
     tokio::select! {
         () = ctrl_c => {},
         () = term => {},
+    }
+}
+
+#[cfg(test)]
+mod testes_resumo {
+    #[test]
+    fn resumo_um_por_linha() {
+        let t = super::resumo_online(
+            "althea Junior",
+            "0.1.0",
+            &[("Brasil Roleplay".into(), 1), ("BR2".into(), 2)],
+            &[
+                ("denuncia".into(), "Abre o painel".into()),
+                ("link".into(), String::new()),
+            ],
+        );
+        let linhas: Vec<&str> = t.lines().map(str::trim).collect();
+        assert_eq!(
+            linhas,
+            [
+                "BOT ONLINE: althea Junior (versão 0.1.0)",
+                "Servidores (2):",
+                "• Brasil Roleplay (1)",
+                "• BR2 (2)",
+                "Comandos (2):",
+                "• /denuncia — Abre o painel",
+                "• /link",
+            ]
+        );
     }
 }
