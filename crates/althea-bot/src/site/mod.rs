@@ -544,6 +544,8 @@ async fn entrada(site: &SiteEstado, req: &mut Request, next: Next) -> Response {
         }
     }
 
+    req.extensions_mut()
+        .insert(althea_api::IpCliente(ip.clone()));
     req.extensions_mut().insert(Ip(ip));
     req.extensions_mut().insert(Sid(sid));
     if let Some(u) = usuario {

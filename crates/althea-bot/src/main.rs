@@ -160,7 +160,7 @@ async fn main() -> ExitCode {
             }
         });
     }
-    let gm = match althea_api::montar_gm(&api.ponte).await {
+    let gm = match althea_api::montar_gm_direto(&api.ponte).await {
         Ok(g) => g,
         Err(erro) => {
             tracing::error!(%erro, "banco secundário fora do ar: API da gamemode desligada");

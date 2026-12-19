@@ -86,6 +86,43 @@ pub fn com_rastreio(rotas: Router) -> Router {
     rotas.layer(TraceLayer::new_for_http())
 }
 
+/// IP de quem fez o pedido, posto pelo site (mesma regra de proxies do site). A API da
+/// gamemode usa no acesso direto (app único), no lugar do `x-althea-ip` do repasse.
+#[derive(Debug, Clone)]
+pub struct IpCliente(pub String);
+
+/// Estado da API da gamemode para o app único (`althea`): a gamemode fala direto com o
+/// Rust (sem o Node), então basta o `SECONDARY_DB_URI`. O repasse continua aceito se
+/// `PONTE_GM_RUST_SEGREDO` estiver definido.
+pub async fn montar_gm_direto(
+    p: &config::ConfigPonte,
+) -> Result<Option<Arc<gm::EstadoGm>>, althea_mongo::ErroBanco> {
+    let Some(uri) = &p.uri_banco else {
+        tracing::info!("API da gamemode desligada (falta SECONDARY_DB_URI)");
+        return Ok(None);
+    };
+    let ponte = althea_mongo::Ponte::conectar(uri).await?;
+    ponte.ping().await?;
+    if p.chave_mestra.is_none() {
+        tracing::warn!("PONTE_CHAVE_MESTRA ausente: a API da gamemode vai responder 503");
+    }
+    tracing::info!(
+        ligada = p.ligada,
+        "API da gamemode em /ponte/gm/v1 (acesso direto)"
+    );
+    Ok(Some(Arc::new(
+        gm::EstadoGm::new(
+            ponte,
+            p.ligada,
+            p.chave_mestra.as_deref(),
+            p.segredo_repasse.clone().unwrap_or_default(),
+            gm::Limites::default(),
+            gm::relogio_do_sistema(),
+        )
+        .com_acesso_direto(),
+    )))
+}
+
 /// Estado da API da gamemode a partir da configuração: só com `SECONDARY_DB_URI` e
 /// `PONTE_GM_RUST_SEGREDO`. Usado pelo binário `althea-api` e pelo app único (`althea`).
 pub async fn montar_gm(

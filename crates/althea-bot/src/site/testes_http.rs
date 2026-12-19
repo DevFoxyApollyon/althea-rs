@@ -389,3 +389,74 @@ async fn painel_admin() {
     acessos.drop().await.ok();
     acesso_admin::limpar_cache();
 }
+
+/// Depois da troca a gamemode fala direto com o app (sem o Node): `/ponte/gm/v1` passa pela
+/// porta do site sem Origin nem sessão e chega à autenticação por HMAC.
+#[tokio::test]
+async fn gamemode_direto_pelo_app() {
+    let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+        return;
+    };
+    let banco = crate::banco::Banco::conectar(
+        &uri.replace("/?", "/althea_gmdireto_p?"),
+        Some(&uri.replace("/?", "/althea_gmdireto_s?")),
+    )
+    .await
+    .expect("conecta");
+    let ponte = althea_mongo::Ponte::com_banco(banco.db_secundario().expect("sec").clone());
+    let dados: &'static Dados = Box::leak(Box::new(Dados::new(banco, None, None)));
+    let config = ConfigSite {
+        origem: ORIGEM.into(),
+        seguro: false,
+        client_id: "123".into(),
+        client_secret: "s".into(),
+        segredo: SEGREDO.into(),
+    };
+    let site = Arc::new(Site::new(
+        Some(config),
+        dados,
+        Arc::new(serenity::Cache::new()),
+        Arc::new(serenity::Http::new("")),
+        None,
+    ));
+    let estado = althea_api::gm::EstadoGm::new(
+        ponte,
+        true,
+        Some("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="),
+        String::new(),
+        althea_api::gm::Limites::default(),
+        althea_api::gm::relogio_do_sistema(),
+    )
+    .com_acesso_direto();
+    let app = app(
+        Arc::clone(&site),
+        althea_api::rotas_api(Some(Arc::new(estado))),
+    );
+    // Sem o repasse do Node a rota existe: cai na autenticação (nunca 404 nem 403 de origem).
+    for (metodo, caminho) in [
+        ("GET", "/ponte/gm/v1/pedidos"),
+        (
+            "POST",
+            "/ponte/gm/v1/pedidos/0123456789abcdef01234567/resultado",
+        ),
+    ] {
+        let (status, _, corpo) = pedir(
+            &app,
+            Request::builder()
+                .method(metodo)
+                .uri(caminho)
+                .body(Body::from("{}"))
+                .expect("pedido"),
+        )
+        .await;
+        assert_ne!(status, StatusCode::NOT_FOUND, "{metodo} {caminho}: {corpo}");
+        assert_ne!(
+            corpo["erro"], "Origem da requisição não permitida.",
+            "{metodo} {caminho}"
+        );
+        assert!(
+            status.is_client_error(),
+            "{metodo} {caminho}: {status} {corpo}"
+        );
+    }
+}

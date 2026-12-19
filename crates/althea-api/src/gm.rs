@@ -76,6 +76,8 @@ pub struct EstadoGm {
     ligada: bool,
     chave: Option<ChaveMestra>,
     segredo_repasse: String,
+    /// App único (`althea`): a gamemode fala direto com o Rust, sem o repasse do Node.
+    direto: bool,
     relogio: Relogio,
     memoria: Mutex<Memoria>,
 }
@@ -94,6 +96,7 @@ impl EstadoGm {
             ligada,
             chave: chave_mestra.and_then(|c| ChaveMestra::de_base64(c).ok()),
             segredo_repasse,
+            direto: false,
             relogio,
             memoria: Mutex::new(Memoria {
                 nonces: Nonces::default(),
@@ -102,6 +105,14 @@ impl EstadoGm {
                 bloqueio: BloqueioIp::new(limites.falhas),
             }),
         }
+    }
+
+    /// Aceita a gamemode direto, sem o repasse do Node (o bot em Rust no lugar do Node).
+    /// O IP vem de [`crate::IpCliente`], que o site põe em cada pedido.
+    #[must_use]
+    pub fn com_acesso_direto(mut self) -> Self {
+        self.direto = true;
+        self
     }
 
     fn agora(&self) -> i64 {
@@ -201,17 +212,28 @@ async fn autenticar_pedido(
         .get("x-althea-repasse")
         .map(HeaderValue::as_bytes)
         .unwrap_or_default();
+    // Repasse do Node: só com o segredo (nunca vazio, senão qualquer um diria o IP).
+    let pelo_repasse = !estado.segredo_repasse.is_empty()
+        && bool::from(repasse.ct_eq(estado.segredo_repasse.as_bytes()));
     // Sem o segredo do repasse, a rota "não existe": quem não é o Node não descobre nada.
-    if !bool::from(repasse.ct_eq(estado.segredo_repasse.as_bytes())) {
+    // No app único a gamemode fala direto, e o IP é o da conexão (o mesmo do site).
+    if !pelo_repasse && !estado.direto {
         return Err(ErroApi::NaoEncontrada);
     }
-    let ip = partes
-        .headers
-        .get("x-althea-ip")
-        .and_then(|v| v.to_str().ok())
-        .map(busca::normalizar_ip)
-        .filter(|ip| !ip.is_empty())
-        .unwrap_or_else(|| "desconhecido".to_owned());
+    let ip = if pelo_repasse {
+        partes
+            .headers
+            .get("x-althea-ip")
+            .and_then(|v| v.to_str().ok())
+            .map(busca::normalizar_ip)
+    } else {
+        partes
+            .extensions
+            .get::<crate::IpCliente>()
+            .map(|i| busca::normalizar_ip(&i.0))
+    }
+    .filter(|ip| !ip.is_empty())
+    .unwrap_or_else(|| "desconhecido".to_owned());
     let corpo = to_bytes(corpo, MAX_CORPO)
         .await
         .map_err(|_| {

@@ -1,103 +1,319 @@
-# althea-rs — ALTHEA 2.0 em Rust
+# althea-rs: o ALTHEA inteiro em Rust (ALTHEA 2.0)
 
-Backend novo do ALTHEA, construído por partes ao lado do bot em Node (pasta irmã `../althea`).
-Cada parte só sai do Node quando a versão em Rust faz igual, com teste de contrato.
+Este projeto é o bot de denúncias do Brasil Roleplay reescrito em Rust. Ele faz tudo o que o bot
+em Node (pasta irmã `../althea`) faz, num app só, no **mesmo MongoDB** e com os **mesmos
+formatos de dados**. Por isso dá para trocar um pelo outro e voltar sem migrar nada.
 
-- **Migração completa, arquivo por arquivo:** [`MIGRACAO.md`](MIGRACAO.md)
-- **Mapa de tudo** (bot e comandos, site, ponte, jobs, banco): [`MAPA.md`](MAPA.md)
-- Planejamento: [`docs/ALTHEA_2.0_AUDITORIA.md`](docs/ALTHEA_2.0_AUDITORIA.md) e [`docs/ALTHEA_2.0_FASE2_PLANO.md`](docs/ALTHEA_2.0_FASE2_PLANO.md)
+> **Situação (18/12/2026):** a migração do código terminou. Todos os arquivos do Node estão
+> marcados ✅ em [`MIGRACAO.md`](MIGRACAO.md). **Falta só a troca na Square Cloud**, que é feita
+> pelo dono, com o passo a passo em [`docs/TROCA_SQUARECLOUD.md`](docs/TROCA_SQUARECLOUD.md).
+> O bot em Node continua no ar até lá. A pasta `../althea` não é apagada.
 
-## Situação
+## Sumário
 
-**Etapa 1 pronta:** a API da gamemode (`/ponte/gm/v1`) roda em Rust, no mesmo MongoDB do bot.
-Em produção o bot em Node continua recebendo a gamemode e só repassa para cá quando
-`PONTE_GM_RUST_URL` está ligada no `.env` dele. O que depende do Discord volta para o Node
-pela coleção `ponteeventosgm`. O resto (bot, site, jobs) ainda é o Node.
+1. [O que o bot faz](#o-que-o-bot-faz)
+2. [Como o projeto é organizado](#como-o-projeto-é-organizado)
+3. [Rodar na sua máquina](#rodar-na-sua-máquina)
+4. [Variáveis de ambiente](#variáveis-de-ambiente)
+5. [Comandos de linha (backup, bancos)](#comandos-de-linha)
+6. [Testes e CI](#testes-e-ci)
+7. [Subir na Square Cloud](#subir-na-square-cloud)
+8. [Segurança](#segurança)
+9. [O que falta](#o-que-falta)
+10. [Diferenças em relação ao Node](#diferenças-em-relação-ao-node)
 
-| Crate | O que é | Situação |
-|---|---|---|
-| `crates/althea-bot` | app único (`althea`): bot no Discord, site e API; já tem `/status` | 🟡 |
-| `crates/althea-api` | API HTTP (Axum): `/saude`, `/ponte/gm/v1`, telas do site | ✅ |
-| `crates/althea-gm-protocolo` | protocolo gm/v1: canônico, HMAC, selos | ✅ |
-| `crates/althea-cifra` | AES-256-GCM compatível com o Node | ✅ |
-| `crates/althea-ponte` | regras puras da ponte (resultado, busca, memória) | 🟡 |
-| `crates/althea-mongo` | repositórios MongoDB da ponte | 🟡 |
-| `web/public` | telas do site de hoje, servidas pelo Rust | 🟡 |
-| `crates/althea-worker`, `althea-dominio`, `althea-db`, `althea-integracoes`, `althea-migrador` | planejados (só README) | ⏳ |
+## O que o bot faz
 
-## Rodar
+### No Discord
 
-Precisa do Rust stable (1.85 ou mais novo). Copie `.env.example` para `.env` e preencha.
+| Comando | O que faz |
+|---|---|
+| `/denuncia` | Painel de denúncias (PC e Mobile), formulário, tópico, consulta das próprias denúncias |
+| `/status` e `!status` | Memória, jobs, banco, fila, atualização automática |
+| `/rank` e `!rank` | Ranking da staff (hoje, semanal, mensal) |
+| `/provastaff` | Provas da staff: upar, aceitar (manda ao jogo), recusar |
+| `/tempban` | Ban temporário pela prova da staff |
+| `/link` | Acha a denúncia pelo tópico privado |
+| `/desbanir` | Desbane (ou solta) pela ponte com a gamemode |
+| `/ativar`, `/ponte`, `/ponte-codigo` | Ativa e gerencia a ponte: credenciais, limites, motivos, pausar e retomar |
+| `/painel` e `!painel` | Canais, cargos, isentos, análise automática, manutenção |
+
+Os botões e formulários são os mesmos do Node. Os 60 IDs da tabela de rotas do Node foram
+conferidos no Rust:
+- **Denúncias:** reivindicar, analisar, aceitar com a punição, recusar, adicionar jogador,
+  corrigir dados, abrir ticket, finalizar e exportar, avaliação.
+- **Cadeia Staff:** aceitar e recusar, com senha.
+- **Ponte:** enviar ao jogo, editar, cancelar, sem ir ao jogo, usar sugestão, cadastrar motivo,
+  incertos e desbanir.
+
+Eventos tratados: pronto, servidor novo, tópico apagado, mensagem criada, editada e apagada,
+interações, membro entrou, saiu e mudou, e ban.
+
+### No site (`SITE_URL`)
+
+O site usa o mesmo login pelo Discord e o mesmo cookie de sessão do Node. As telas são as de hoje
+(`web/public`), servidas pelo Rust.
+- **Denúncias:** listas, caso, mensagens, arquivos, abrir, avaliar e identificar.
+- **Staff:** ações, finalizar, notas, números, auditoria e ranking.
+- **Tempo real:** Ao vivo por SSE, com as mudanças lidas direto do MongoDB (change streams).
+- **Chat:** salas, anexos, reações e presença.
+- **Outras áreas:** testes da staff, avisos, sugestões, jogadores, rascunho e motivos da ponte.
+- **Notificações:** Web Push com as mesmas chaves VAPID.
+- **Gestão:** saúde do banco, erros, tópicos, logins, backups e metas.
+- **Painel do bot:** configuração, denúncias travadas e senhas.
+
+### Painel do dono (`/admin`)
+
+Mesma tela do Node (`web/admin`).
+
+O painel mostra:
+- servidores e status da gamemode (online, fila, tempo de resposta);
+- a fila esperando envio (corrigir, enviar, cancelar, sem ir ao jogo);
+- incertos, atividade e auditoria;
+- códigos, credenciais (renomear, IPs, pausar, revogar), pedidos e bans, com CSV e correção do
+  motivo somado;
+- acessos, bloqueios, a **chave mestra** (ver e trocar) e o guia de instalação.
+
+Proteções:
+- 404 para quem não foi liberado;
+- limite de 120 pedidos por minuto;
+- token CSRF;
+- só o dono muda algo.
+
+### Ponte com a gamemode (SA-MP)
+
+- **API da gamemode:** a API `/ponte/gm/v1` (protocolo gm/v1 com HMAC e selos) é a mesma que a
+  include usa hoje. A include não muda.
+- **Pedidos:** cada punição vira um pedido por jogador. A gamemode busca, aplica e responde.
+- **Incertos:** são consultados e reenviados sozinhos.
+- **Troca de motivo do ban:** desbane e bane de novo com os motivos juntos.
+- **Alertas:** avisos no Discord quando a gamemode tem problema (`ponte/alertas.rs`).
+
+### Trabalho em segundo plano
+
+Os jobs ficam no agendador (`agendador.rs`), que mostra cada um no `/status`:
+- **Denúncias:** auto-finalizador, aviso de reivindicação e análise automática.
+- **Banco:**
+  - backup diário do banco principal (GridFS `backups`, guarda 7);
+  - saúde do banco (avisa se cair por mais de 60 s);
+  - prazos de cada coleção, aplicados ao ligar.
+- **Bot:**
+  - batimento: avisa quando a execução anterior caiu;
+  - limites de memória: sai sozinho com 2600 MB depois de 5 minutos no ar;
+  - limpeza de espelhos dos tópicos;
+  - registro dos erros recentes para a tela Saúde.
+- **Membros:** nicknames a cada 5 min e contas duplicadas às 00:00.
+- **Ranking:** às 23:55, com o arquivo do dia 1º.
+- **Ponte:** eventos, incertos e trocas a cada 30 s, alertas a cada minuto, e limpeza dos dados do
+  antigo PC da staff ao ligar.
+
+## Como o projeto é organizado
+
+```
+althea-rs/
+  crates/
+    althea-bot/            o app (binário `althea`): Discord + site + /admin + jobs + API
+      src/comandos/        comandos e botões das denúncias, staff, painel, status
+      src/ponte/           ponte com a gamemode (fila, pedidos, incertos, troca, chave mestra)
+      src/site/            site e /admin (Axum)
+      src/*.rs             banco, jobs, memória, backup, retenção, bloqueio...
+    althea-api/            API HTTP: /saude e /ponte/gm/v1 (o bot monta junto)
+    althea-gm-protocolo/   protocolo gm/v1: texto canônico, HMAC, selos
+    althea-cifra/          AES-256-GCM compatível com o Node (segredos das credenciais)
+    althea-ponte/          regras puras da ponte
+    althea-mongo/          repositórios MongoDB da ponte
+    althea-worker, -dominio, -db, -integracoes, -migrador
+                           planejados para depois (Postgres e outros); hoje só README
+  web/public/              telas do site
+  web/admin/               telas do /admin (embutidas no binário)
+  fixtures/                vetores compartilhados com o Node (protocolo e cifra)
+  docs/                    auditoria, plano e o passo a passo da troca
+  scripts/                 montagem dos zips da Square Cloud
+  MIGRACAO.md              cada arquivo do Node e onde ficou no Rust
+```
+
+## Rodar na sua máquina
+
+Você precisa do Rust 1.88 ou mais novo (`rustup`) e de um MongoDB. Para o tempo real do site, o
+MongoDB precisa de replica set, como o Atlas.
+
+1. Copie `.env.example` para `.env` e preencha. **Use um bot de teste**, nunca o token de
+   produção junto com o Node.
+2. Ligue o bot:
 
 ```powershell
-cargo run -p althea-api
+cargo run -p althea-bot --bin althea
 ```
+
+Saúde do app:
 
 ```powershell
 curl http://localhost:8080/saude
 ```
 
-## Testes
+## Variáveis de ambiente
 
-Os testes de banco precisam de um MongoDB (sem ele, só avisam e passam):
+Lidas do ambiente ou do `.env` (o ambiente vale mais). As mesmas do `.env` do Node.
+
+| Variável | Obrigatória | O que faz |
+|---|---|---|
+| `DISCORD_TOKEN` | sim | Token do bot |
+| `MONGODB_URI` | sim | Banco principal (configs, denúncias, ações da staff) |
+| `SECONDARY_DB_URI` | sim | Banco secundário (site, ponte, backups, perfis) |
+| `CLIENT_ID`, `CLIENT_SECRET` | para o site | Login pelo Discord |
+| `SESSION_SECRET` | para o site | Assina o cookie (32+ letras). Sem ele, o site não liga |
+| `SITE_URL` | para o site | Endereço público (`https://...`) |
+| `OWNER_DISCORD_ID` | recomendada | Dono do bot: `/admin`, códigos da ponte e bloqueios |
+| `GUILD_ID` | não | Servidor principal |
+| `SUPORTE_BOT_ID` | não | Acesso de suporte ao painel |
+| `BOT_ALVO_ID` | não | Bot(s) de registro, para sincronizar nicknames |
+| `USUARIOS_ISENTOS` | não | Isentos extras |
+| `PONTE_SAMP_ATIVA` | não | `1` liga a ponte com a gamemode |
+| `PONTE_CHAVE_MESTRA` | para a ponte | Base64 de 32 bytes: abre os segredos das credenciais |
+| `ALTHEA_REGISTRAR_COMANDOS` | não | `1` registra os comandos de barra ao ligar (cria ou edita, nunca apaga) |
+| `PORT` | não | Porta HTTP (padrão 8080; na Square Cloud, 80) |
+| `LOG_FORMATO`, `RUST_LOG` | não | `texto` ou `json`; nível do log |
+| `ALTHEA_SITE_DIR` | não | Pasta das telas (padrão `web/public`) |
+
+O bot avisa no log cada opcional que falta. Lista completa em [`.env.example`](.env.example).
+
+## Comandos de linha
+
+Os comandos abaixo usam o mesmo `.env`, não ligam o bot no Discord e saem ao terminar.
 
 ```powershell
-$env:ALTHEA_MONGO_TESTE = 'mongodb://127.0.0.1:27017/?directConnection=true'; cargo test
+cargo run --release -p althea-bot --bin althea -- fazer-backup
+```
+
+Cópia do banco principal agora, no formato do backup diário.
+
+```powershell
+cargo run --release -p althea-bot --bin althea -- restaurar-backup
+```
+
+Lista as cópias. Com um nome, mostra a prévia. Com `--confirmar`, grava sem nunca apagar.
+
+```powershell
+cargo run --release -p althea-bot --bin althea -- ver-bancos
+```
+
+Coleções, registros e se cada coleção apaga sozinha. Só lê.
+
+## Testes e CI
+
+Os testes de banco precisam de um MongoDB. Sem ele, só avisam e passam.
+
+```powershell
+$env:ALTHEA_MONGO_TESTE = 'mongodb://127.0.0.1:27017/?directConnection=true'; cargo test --workspace
 ```
 
 ```powershell
-cargo fmt --all --check; cargo clippy --all-targets -- -D warnings
+cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Contrato com o Node (mesmo roteiro contra as duas APIs), rodado na pasta do bot:
+O CI (`.github/workflows/ci.yml`) roda a cada push, em Ubuntu, com MongoDB 8:
+- formatação, clippy e testes;
+- o build de release do bot, que é o que a Square Cloud compila;
+- uma checagem com o Rust 1.88, a versão mínima.
+
+Contrato com o Node (o mesmo roteiro contra as duas APIs), rodado na pasta do bot:
 
 ```powershell
 cargo build -p althea-api; cd ..\althea; $env:ALTHEA_API_RS = '..\althea-rs\target\debug\althea-api.exe'; node --test test/contratoGmRust.test.js
 ```
 
-Os vetores em `fixtures/` são cópia de `../althea/test/fixtures/`: se o protocolo ou a cifra
+Os vetores em `fixtures/` são cópia de `../althea/test/fixtures/`. Se o protocolo ou a cifra
 mudarem, troque nos dois projetos juntos.
 
-## Variáveis de ambiente
-
-Lidas do ambiente ou do `.env` (o ambiente vale mais). Lista completa em `.env.example`.
-
-| Variável | Padrão | O que faz |
-|---|---|---|
-| `PORT` | `8080` | Porta HTTP (a Square Cloud passa 80). |
-| `LOG_FORMATO` | `texto` | `texto` ou `json`. |
-| `RUST_LOG` | `info` | Nível dos logs. |
-| `SECONDARY_DB_URI` | — | MongoDB secundário do bot. Sem ele, `/ponte/gm/v1` não existe. |
-| `PONTE_SAMP_ATIVA` | — | `1` liga a ponte. |
-| `PONTE_CHAVE_MESTRA` | — | Abre os segredos das gamemodes. |
-| `PONTE_GM_RUST_SEGREDO` | — | Segredo do repasse; o mesmo do bot. Sem ele, `/ponte/gm/v1` não existe. |
-
-## Square Cloud
-
-App separado do bot, configurado em `squarecloud.app` (Rust, `cargo run --release`, 1024 MB,
-subdomínio `althea-api-rs`).
-
-```powershell
-.\scripts\pacote.ps1
-```
-
-Gera `althea-rs-squarecloud.zip` sem `target/` e com o mesmo `.env` do bot (`..\althea\.env`, mais `LOG_FORMATO=json`). O zip tem segredos:
-não compartilhe. Depois de subir, ligue no `.env` do bot `PONTE_GM_RUST_URL` com o endereço
-que o script mostra e, para começar por uma gamemode, `PONTE_GM_RUST_CONEXOES`.
-
-### Bot inteiro (troca do Node)
+## Subir na Square Cloud
 
 ```powershell
 .\scripts\pacote-bot.ps1
 ```
 
-Gera `althea-bot-squarecloud.zip`: o `althea-bot` inteiro (Discord, site, `/admin`, jobs e API),
-com `squarecloud.app` próprio (3000 MB, subdomínio `althea-denuncias`) e o `.env` do Node ajustado
-para a hospedagem, sem registrar comandos. Só monta o zip. A troca segue
-[`docs/TROCA_SQUARECLOUD.md`](docs/TROCA_SQUARECLOUD.md), com autorização do dono.
+O script gera `althea-bot-squarecloud.zip`, com:
+- o projeto sem `target/`, porque a Square Cloud compila com cargo;
+- as telas;
+- um `squarecloud.app` próprio: Rust, 3000 MB, subdomínio `althea-denuncias`,
+  `START=cargo run --release --locked -p althea-bot --bin althea`;
+- o `.env` do Node ajustado para a hospedagem: `SITE_URL`, `PORT=80`, log em JSON e
+  **`ALTHEA_REGISTRAR_COMANDOS=0`**.
 
-## Docker
+O script só monta o zip. **O zip contém os segredos do `.env`: não compartilhe e não suba no
+git.**
 
-```powershell
-docker build -t althea-api .
-```
+A Square Cloud usa Rust 1.100.1. A primeira compilação demora e usa mais memória que o bot
+rodando.
+
+A troca segue [`docs/TROCA_SQUARECLOUD.md`](docs/TROCA_SQUARECLOUD.md):
+1. Fazer o backup.
+2. **Parar** o Node, sem apagar.
+3. Resolver o subdomínio.
+4. Subir o zip.
+5. Decidir sobre os comandos.
+6. Conferir.
+7. Se der errado, voltar para o Node.
+
+> **Nunca** deixe o Node e o Rust ligados ao mesmo tempo com o mesmo token ou no mesmo banco. Os
+> dois responderiam a cada botão, e os dois disputariam os pedidos da gamemode.
+
+O `scripts/pacote.ps1` antigo monta só a `althea-api` (o app `althea-api-rs`, da etapa 1 com o
+repasse pelo Node). Ele não é necessário para a troca.
+
+## Segurança
+
+- Tokens e senhas nunca vão para o código nem para o log. O registro de erros esconde segredos
+  com as mesmas regras do Node.
+- `.env` e `*.zip` estão no `.gitignore`.
+- O site:
+  - envia cabeçalhos de segurança (CSP, `X-Frame-Options`);
+  - confere a origem dos pedidos;
+  - limita pedidos por pessoa e as tentativas de login;
+  - encerra a sessão de quem está bloqueado.
+- O `/admin` tem token CSRF, e quem não foi liberado recebe 404.
+- A troca da chave mestra:
+  1. recifra as credenciais;
+  2. passa a valer na hora para o bot e a API;
+  3. grava no `.env` da máquina em que o bot roda.
+
+  Se o banco falhar, ela desfaz tudo. Depois de trocar, **cole a chave nova no `.env` do PC**
+  antes de montar o próximo zip, senão o zip leva a antiga e as gamemodes param de autenticar.
+
+## O que falta
+
+**No código: nada.** Todas as linhas do [`MIGRACAO.md`](MIGRACAO.md) estão ✅.
+
+**Para colocar no ar (com o dono):**
+1. Fazer o backup de produção (`fazer-backup` mais um snapshot do provedor).
+2. Montar o zip com o `.env` de produção e subir na Square Cloud, seguindo o passo a passo.
+3. Decidir o subdomínio. Use o mesmo `althea-denuncias`. Se mudar, troque o `ALTHEA_URL` da
+   include e o endereço de retorno do login no portal do Discord.
+4. Na primeira subida, deixar `ALTHEA_REGISTRAR_COMANDOS=0`. Ligue só se faltar um comando.
+5. Uma semana sem diferença em relação ao Node. Só depois disso o Node pode ser desligado de vez.
+
+**Ainda não testado:**
+- **Compilação na Square Cloud.** O CI compila em Ubuntu, mas o primeiro build na Square é o
+  teste real.
+- **Dados de produção e gamemode de verdade.** Tudo foi testado com bot e banco de teste e com
+  testes automáticos.
+- **`/admin` com a conta do dono.** O teste automático cobre um usuário liberado, não o dono.
+
+**Para depois da troca:**
+- As crates planejadas: `althea-worker`, `althea-dominio`, `althea-db` (PostgreSQL),
+  `althea-integracoes` e `althea-migrador`.
+- A ida para PostgreSQL. Até lá, o banco continua o MongoDB de hoje.
+
+## Diferenças em relação ao Node
+
+- **Repasse:** não existe mais. O próprio app atende a gamemode direto (acesso direto da
+  `althea-api`, com o IP da conexão pela mesma regra de proxies do site).
+  `PONTE_GM_RUST_SEGREDO` deixa de ser necessário: se continuar no `.env`, o repasse antigo
+  ainda é aceito.
+- **Comandos de barra:** o registro cria ou edita servidor por servidor e nunca apaga comandos.
+- **Ponte:** a API grava os eventos da gamemode em `ponteeventosgm`, e quem os processa (embed,
+  aplicada, avisos) é o próprio bot em Rust, não mais o Node.
+- **Site em tempo real:** usa as change streams do MongoDB no lugar dos avisos em memória.
+- **Arquivos do Node que não têm equivalente:**
+  - `protecaoDoBot.js` não era usado em lugar nenhum do Node;
+  - `smartCache` e `garantirDependencias` eram coisas do Node;
+  - as prévias de desenvolvimento ficaram cobertas pelos testes.

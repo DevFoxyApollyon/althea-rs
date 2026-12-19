@@ -34,9 +34,14 @@ struct Cenario {
     conexao: ObjectId,
     guild: String,
     nonce: u64,
+    direto: bool,
 }
 
 async fn cenario(nome: &str, ligada: bool, limites: Limites) -> Option<Cenario> {
+    cenario_com(nome, ligada, limites, false).await
+}
+
+async fn cenario_com(nome: &str, ligada: bool, limites: Limites, direto: bool) -> Option<Cenario> {
     let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
         eprintln!("ALTHEA_MONGO_TESTE não definida: teste {nome} não rodou contra o MongoDB.");
         return None;
@@ -69,10 +74,19 @@ async fn cenario(nome: &str, ligada: bool, limites: Limites) -> Option<Cenario> 
         ponte.clone(),
         ligada,
         Some(CHAVE),
-        REPASSE.into(),
+        if direto {
+            String::new()
+        } else {
+            REPASSE.into()
+        },
         limites,
         relogio_fn,
     );
+    let estado = if direto {
+        estado.com_acesso_direto()
+    } else {
+        estado
+    };
     Some(Cenario {
         app: althea_api::app(Some(Arc::new(estado))),
         ponte,
@@ -80,6 +94,7 @@ async fn cenario(nome: &str, ligada: bool, limites: Limites) -> Option<Cenario> 
         conexao,
         guild,
         nonce: 0,
+        direto,
     })
 }
 
@@ -143,7 +158,8 @@ impl Cenario {
             uri.push('&');
             uri.push_str(extra);
         }
-        self.enviar(metodo, &uri, corpo, Some(REPASSE)).await
+        let repasse = (!self.direto).then_some(REPASSE);
+        self.enviar(metodo, &uri, corpo, repasse).await
     }
 
     async fn enviar(
@@ -160,12 +176,11 @@ impl Cenario {
         if let Some(r) = repasse {
             req = req.header("x-althea-repasse", r);
         }
-        let resposta = self
-            .app
-            .clone()
-            .oneshot(req.body(Body::from(corpo.to_owned())).expect("pedido"))
-            .await
-            .expect("resposta");
+        // O IP que o site põe em cada pedido (no acesso direto vale este, não o cabeçalho).
+        let mut req = req.body(Body::from(corpo.to_owned())).expect("pedido");
+        req.extensions_mut()
+            .insert(althea_api::IpCliente("198.51.100.9".to_owned()));
+        let resposta = self.app.clone().oneshot(req).await.expect("resposta");
         let status = resposta.status();
         let cache = resposta
             .headers()
@@ -246,6 +261,36 @@ async fn sem_repasse_a_rota_nao_existe() {
         0,
         "sem repasse nem audita"
     );
+    c.fim().await;
+}
+
+#[tokio::test]
+async fn acesso_direto_sem_o_node() {
+    let Some(mut c) = cenario_com("direto", true, Limites::default(), true).await else {
+        return;
+    };
+    // A gamemode fala direto (sem x-althea-repasse): a rota existe e entrega.
+    let r = c.buscar("").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    // Assinatura errada continua recusada, e o IP é o da conexão, nunca o x-althea-ip.
+    let r = c
+        .chamar("GET", "/ponte/gm/v1/pedidos", "", "", |q| {
+            q[3].1 = "0".repeat(64)
+        })
+        .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{}", r.json);
+    let ips: Vec<String> = c
+        .ponte
+        .banco()
+        .collection::<Document>("ponteusos")
+        .distinct("ip", doc! {})
+        .await
+        .expect("lê")
+        .into_iter()
+        .filter_map(|b| b.as_str().map(str::to_owned))
+        .collect();
+    assert!(ips.iter().all(|ip| ip != "203.0.113.7"), "{ips:?}");
+    assert!(ips.contains(&"198.51.100.9".to_owned()), "{ips:?}");
     c.fim().await;
 }
 

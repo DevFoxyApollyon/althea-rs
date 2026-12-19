@@ -123,7 +123,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/interacaoSite.js` ✅ (`site/interacao.rs` e `Resposta::do_site`: o site chama as mesmas funções dos botões)
 - [x] `site/ponte/admin.js` ✅ (`site/ponte_admin.rs`: 404 para quem não foi liberado, limite de 120/min, token CSRF, só o dono para mudar, troca da chave mestra; teste de ponta a ponta em `testes_http.rs`)
 - [x] `site/ponte/apiGamemode.js` ✅ API da gamemode (althea-api)
-- [x] `site/ponte/repasseGm.js` ✅ não se aplica: no Rust a própria `althea-api` atende a gamemode, não há o que repassar
+- [x] `site/ponte/repasseGm.js` ✅ não se aplica: no app único a gamemode fala direto com a `althea-api` (`montar_gm_direto`, IP da conexão pelo site; teste `gamemode_direto_pelo_app`). O repasse com `PONTE_GM_RUST_SEGREDO` continua aceito
 - [x] `site/previa.js` ✅ não se aplica: prévia de desenvolvimento do Node (dados de exemplo, sem banco); no Rust os testes HTTP sobem o site com banco de teste
 - [x] `site/previaAdmin.js` ✅ não se aplica: prévia de desenvolvimento do `/admin`; coberta pelo teste `painel_admin`
 - [x] `site/protecao.js` ✅ (`site/protecao.rs`)
