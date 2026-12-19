@@ -847,6 +847,37 @@ async fn enviar(
         let nick = nicks.get(&conta).cloned().unwrap_or_default();
         montados.push(pedido_do_alvo(&em_json(a), &servidor_json, &nick)?);
     }
+    // A gamemode já disse que a conta não existe: reenviar o mesmo ID só repete a recusa.
+    let recusadas: Vec<Document> = match pedidos_col
+        .find(doc! { "punicaoId": pid, "status": "recusada", "codigo": "CONTA_INEXISTENTE" })
+        .projection(doc! { "conta": 1 })
+        .await
+    {
+        Ok(c) => c.try_collect().await.unwrap_or_default(),
+        Err(_) => vec![],
+    };
+    let contas: Vec<i64> = montados.iter().map(|p| p.conta).collect();
+    let repetidas = contas_ja_inexistentes(&recusadas, &contas);
+    if !repetidas.is_empty() {
+        let lista = repetidas
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(format!(
+            "A gamemode já respondeu que {} não {} no jogo. Corrija o ID no Editar antes de enviar de novo.",
+            if repetidas.len() == 1 {
+                format!("a conta {lista}")
+            } else {
+                format!("as contas {lista}")
+            },
+            if repetidas.len() == 1 {
+                "existe"
+            } else {
+                "existem"
+            }
+        ));
+    }
     let tomada = col
         .find_one_and_update(
             doc! { "_id": pid, "status": "aceita", "versao": punicao.get("versao").cloned().unwrap_or(Bson::Int32(0)) },
@@ -951,6 +982,21 @@ async fn enviar(
         pedidos: montados.len(),
         teste: limites.modo_teste,
     })
+}
+
+/// Contas a enviar que a gamemode já recusou com `CONTA_INEXISTENTE` nesta punição (sem
+/// repetir, na ordem do envio).
+fn contas_ja_inexistentes(recusadas: &[Document], contas: &[i64]) -> Vec<i64> {
+    let mut saida = Vec::new();
+    for &conta in contas {
+        if conta > 0
+            && !saida.contains(&conta)
+            && recusadas.iter().any(|p| numero(p, "conta") == conta)
+        {
+            saida.push(conta);
+        }
+    }
+    saida
 }
 
 /// O pedido como o Mongoose grava (com os padrões do esquema).
@@ -1900,6 +1946,21 @@ pub async fn fechar_bans_ja_setados(ctx: &Context, dados: &Dados) -> usize {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn conta_inexistente_nao_vai_de_novo() {
+        let recusadas = vec![
+            doc! { "conta": 22_648_256_i64 },
+            doc! { "conta": 22_647_344_i32 },
+        ];
+        // Mesmas contas: travadas, sem repetir.
+        assert_eq!(
+            contas_ja_inexistentes(&recusadas, &[22_648_256, 22_647_344, 22_648_256]),
+            vec![22_648_256, 22_647_344]
+        );
+        // ID corrigido no Editar: passa.
+        assert!(contas_ja_inexistentes(&recusadas, &[2_264_825, 0]).is_empty());
+    }
 
     #[test]
     fn alerta_e_contas() {

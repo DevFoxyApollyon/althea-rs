@@ -79,3 +79,13 @@ jobs:
         working-directory: web/app
       - name: Build igual ao do git
         run: git diff --exit-code -- web/public/novo
+      # Telas principais (site antigo e novo) num Chromium, com a API simulada.
+      - run: npx playwright install --with-deps chromium
+        working-directory: web/app
+      - run: npm run testar
+        working-directory: web/app
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: telas-com-falha
+          path: web/app/test-results

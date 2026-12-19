@@ -1,0 +1,48 @@
+{
+ "usuario": {
+  "id": "100000000000000001",
+  "nome": "pessoa.teste",
+  "avatar": null
+ },
+ "painelPonte": true,
+ "visaoAdmin": false,
+ "servidores": [
+  {
+   "id": "200000000000000002",
+   "manutencao": false,
+   "somenteLeitura": false,
+   "categorias": [
+    {
+     "nome": "RDM",
+     "grupo": "Graves",
+     "prioridade": "alta",
+     "termos": [
+      "rdm"
+     ]
+    },
+    {
+     "nome": "Anti-RP",
+     "grupo": "Leves",
+     "prioridade": "normal",
+     "termos": [
+      "anti-rp"
+     ]
+    }
+   ],
+   "nome": "Servidor de teste",
+   "icone": null,
+   "limiteUploadMb": 9,
+   "apelido": "Pessoa Teste",
+   "avatar": null,
+   "papeis": {
+    "responsavel": true,
+    "administrador": true,
+    "fundador": false,
+    "podeConfigurar": true,
+    "staff": true,
+    "podeDenunciarPC": true,
+    "podeDenunciarMobile": true
+   }
+  }
+ ]
+}

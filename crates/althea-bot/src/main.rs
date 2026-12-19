@@ -5,6 +5,11 @@
 // O documento da denúncia tem muitos campos para o `doc!`.
 #![recursion_limit = "256"]
 
+/// mimalloc no lugar do alocador do sistema: o do musl (binário de produção) trava as tarefas
+/// umas nas outras quando muitas pedem memória ao mesmo tempo.
+#[global_allocator]
+static ALOCADOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod agendador;
 mod apagadas;
 mod auto_finalizador;

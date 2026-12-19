@@ -40,7 +40,8 @@ dbg_macro = "warn"
 unwrap_used = "warn"
 
 [profile.release]
-lto = "thin"
+# LTO completo: binário menor e um pouco mais rápido; o build de release demora mais.
+lto = "fat"
 codegen-units = 1
 strip = true
 

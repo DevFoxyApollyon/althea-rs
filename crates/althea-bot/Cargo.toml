@@ -12,6 +12,8 @@ name = "althea"
 path = "src/main.rs"
 
 [dependencies]
+# Alocador de memória: o padrão do binário musl (produção) é lento com muitas tarefas em paralelo.
+mimalloc = { version = "0.1", default-features = false }
 axum.workspace = true
 althea-api = { version = "0.1.0", path = "../althea-api" }
 althea-mongo = { version = "0.1.0", path = "../althea-mongo" }

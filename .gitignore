@@ -4,3 +4,5 @@ target/
 
 # Site novo (Svelte): dependências do build
 web/app/node_modules/
+web/app/test-results/
+web/app/playwright-report/

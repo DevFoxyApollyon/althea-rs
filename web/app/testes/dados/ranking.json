@@ -1,0 +1,16 @@
+{
+ "periodo": "mes",
+ "hoje": {
+  "total": 6,
+  "reivindicadas": 1,
+  "pendentes": 5
+ },
+ "totais": {
+  "aceitas": 0,
+  "recusadas": 0,
+  "analises": 0,
+  "reivindicacoes": 0
+ },
+ "qualidade": null,
+ "staff": []
+}
