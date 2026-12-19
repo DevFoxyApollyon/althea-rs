@@ -1,4 +1,7 @@
-﻿# Monta o zip do BOT INTEIRO em Rust (althea-bot: Discord, site, jobs e API da gamemode) para
+﻿# Variante para o app que JÁ EXISTE na Square Cloud com runtime Node.js (sem cargo lá): veja
+# scripts/pacote-bot-node.ps1, que leva o binário Linux pronto.
+#
+# Monta o zip do BOT INTEIRO em Rust (althea-bot: Discord, site, jobs e API da gamemode) para
 # trocar o app do Node na Square Cloud:
 #   .\scripts\pacote-bot.ps1                      (usa ..\althea\.env, o do bot em Node)
 #   .\scripts\pacote-bot.ps1 -Env C:\caminho\.env -Saida C:\caminho\pacote.zip

@@ -40,3 +40,23 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.88
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked --workspace --all-targets
+
+  # Binário Linux estático (musl) para rodar no app da Square Cloud com runtime Node.js, sem
+  # cargo lá (scripts/pacote-bot-node.ps1). Só rustls/ring: nada de OpenSSL.
+  binario-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --release --locked -p althea-bot --bin althea --target x86_64-unknown-linux-musl
+      - run: file target/x86_64-unknown-linux-musl/release/althea
+      - uses: actions/upload-artifact@v4
+        with:
+          name: althea-linux-musl
+          path: target/x86_64-unknown-linux-musl/release/althea
+          retention-days: 30
