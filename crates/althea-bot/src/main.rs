@@ -526,6 +526,19 @@ async fn eventos(
                 dados.metricas().erro(Instant::now());
                 tracing::warn!(%erro, botao = %c.data.custom_id, "botão de status da denúncia falhou");
             }
+            // Rede de segurança: os formulários lidos à mão (denúncia, provas da staff) deviam
+            // chegar como evento cru (ver formulario.rs). Se o serenity ler, trata igual
+            // (sem os anexos, que só o JSON cru tem) em vez de deixar sem resposta.
+            if let serenity::Interaction::Modal(m) = interaction
+                && formulario::lido_a_mao(&m.data.custom_id)
+            {
+                tracing::warn!(modal = %m.data.custom_id, "formulário chegou lido pelo serenity; tratando sem anexos");
+                match formulario::EnvioFormulario::do_modal(interaction) {
+                    Some(envio) => tratar_formulario(ctx, dados, envio).await,
+                    None => tracing::error!(modal = %m.data.custom_id, "formulário sem leitura"),
+                }
+                return Ok(());
+            }
             if let serenity::Interaction::Modal(m) = interaction
                 && comandos::status_denuncia::e_modal(&m.data.custom_id)
                 && let Err(erro) = comandos::status_denuncia::modal(ctx, dados, m).await
@@ -680,8 +693,17 @@ impl serenity::RawEventHandler for EventosCrus {
         if desconhecido.kind != "INTERACTION_CREATE" {
             return;
         }
-        if let Some(envio) = formulario::EnvioFormulario::do_json(&desconhecido.value) {
-            tratar_formulario(&ctx, self.dados, envio).await;
+        match formulario::EnvioFormulario::do_json(&desconhecido.value) {
+            Some(envio) => tratar_formulario(&ctx, self.dados, envio).await,
+            None if desconhecido
+                .value
+                .get("type")
+                .and_then(serde_json::Value::as_u64)
+                == Some(5) =>
+            {
+                tracing::error!("formulário cru que não consegui ler");
+            }
+            None => {}
         }
     }
 }
@@ -703,7 +725,7 @@ async fn tratar_formulario(
     } else if envio.custom_id == comandos::provastaff::MODAL_TEMPBAN {
         comandos::provastaff::modal_tempban(ctx, dados, envio).await;
     } else {
-        tracing::debug!(formulario = %envio.custom_id, "formulário cru sem tratamento");
+        tracing::warn!(formulario = %envio.custom_id, "formulário cru sem tratamento");
     }
 }
 

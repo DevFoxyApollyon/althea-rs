@@ -43,3 +43,8 @@ unwrap_used = "warn"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# serenity 0.12.5 com um ajuste: formulário com Label (campo de arquivos) vira evento cru, que o
+# bot lê à mão. Ver o comentário em vendor/serenity/src/model/application/modal_interaction.rs.
+[patch.crates-io]
+serenity = { path = "vendor/serenity" }

@@ -75,6 +75,24 @@ impl std::fmt::Debug for Coleta {
     }
 }
 
+impl EnvioFormulario {
+    /// Rede de segurança: o envio a partir do Modal que o serenity leu (sem os anexos, que
+    /// só o JSON cru tem). O serenity não põe o `type` da interação ao gravar em JSON.
+    pub fn do_modal(interacao: &serenity::Interaction) -> Option<Self> {
+        let mut v = serde_json::to_value(interacao).ok()?;
+        v.as_object_mut()?.insert("type".into(), json!(5));
+        Self::do_json(&v)
+    }
+}
+
+/// Formulários lidos à mão (têm o campo de arquivos): a denúncia (PC e Mobile) e as provas
+/// da staff.
+pub fn lido_a_mao(custom_id: &str) -> bool {
+    crate::comandos::denuncia_envio::plataforma_do_formulario(custom_id).is_some()
+        || custom_id == crate::comandos::provastaff::MODAL_REGISTRO
+        || custom_id == crate::comandos::provastaff::MODAL_TEMPBAN
+}
+
 fn id(v: &Value) -> Option<u64> {
     v.as_str().and_then(|s| s.parse().ok())
 }
@@ -226,6 +244,7 @@ pub(crate) mod testes {
             "id": "1100", "application_id": "2", "type": 5, "token": "tok", "version": 1,
             "guild_id": "3", "channel_id": "4", "locale": "pt-BR", "app_permissions": "0",
             "entitlements": [], "authorizing_integration_owners": {}, "context": 0,
+            "attachment_size_limit": 10485760,
             "member": {
                 "user": { "id": "9", "username": "foxy", "discriminator": "0", "global_name": null, "avatar": null },
                 "nick": "foxy 1039", "roles": ["7"], "joined_at": "2020-01-01T00:00:00+00:00",
@@ -281,5 +300,39 @@ pub(crate) mod testes {
             }
             outro => panic!("esperava evento desconhecido, veio {outro:?}"),
         }
+    }
+
+    /// Formulário só com linhas (os outros modais do bot) continua lido pelo serenity.
+    #[test]
+    fn formulario_so_com_linhas_e_lido_pelo_serenity() {
+        let mut d = interacao_de_exemplo();
+        d["data"]["components"].as_array_mut().expect("lista").pop();
+        let quadro = json!({ "op": 0, "s": 1, "t": "INTERACTION_CREATE", "d": d });
+        let evento: serenity::GatewayEvent = serde_json::from_value(quadro).expect("lido");
+        assert!(
+            matches!(
+                evento,
+                serenity::GatewayEvent::Dispatch(
+                    _,
+                    serenity::Event::InteractionCreate(serenity::InteractionCreateEvent {
+                        interaction: serenity::Interaction::Modal(_),
+                        ..
+                    })
+                )
+            ),
+            "{evento:?}"
+        );
+    }
+
+    /// A rede de segurança: o Modal lido pelo serenity, de volta em JSON, ainda é lido.
+    #[test]
+    fn modal_do_serenity_volta_a_ser_lido() {
+        let mut d = interacao_de_exemplo();
+        d["data"]["components"].as_array_mut().expect("lista").pop();
+        let i: serenity::Interaction = serde_json::from_value(d).expect("lido");
+        let e = EnvioFormulario::do_modal(&i).expect("envio");
+        assert_eq!(e.campo("acusado_input"), Some("55+66"));
+        assert_eq!(e.usuario_id, 9);
+        assert!(lido_a_mao(&e.custom_id));
     }
 }
