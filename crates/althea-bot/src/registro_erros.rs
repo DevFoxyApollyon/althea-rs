@@ -148,7 +148,7 @@ pub fn iniciar_logs(formato: FormatoLog) {
     let registro = tracing_subscriber::registry().with(filtro).with(Camada);
     match formato {
         FormatoLog::Texto => registro
-            .with(fmt::layer().event_format(crate::log_bonito::Bonito))
+            .with(fmt::layer().event_format(crate::log_bonito::Bonito::do_ambiente()))
             .init(),
         FormatoLog::Json => registro
             .with(fmt::layer().with_target(false).json().flatten_event(true))

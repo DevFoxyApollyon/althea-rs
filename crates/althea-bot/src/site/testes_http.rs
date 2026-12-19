@@ -235,6 +235,20 @@ async fn site_de_ponta_a_ponta() {
         h.get(header::CACHE_CONTROL).map(|v| v.as_bytes()),
         Some(&b"public, max-age=31536000, immutable"[..])
     );
+    // Com o navegador pedindo, o CSS vai comprimido.
+    let (_, h, _) = pedir(
+        &app,
+        Request::builder()
+            .uri(format!("/v/{}/estilo.css", site.versao))
+            .header(header::ACCEPT_ENCODING, "br, gzip")
+            .body(Body::empty())
+            .expect("pedido"),
+    )
+    .await;
+    assert_eq!(
+        h.get(header::CONTENT_ENCODING).map(|v| v.as_bytes()),
+        Some(&b"br"[..])
+    );
     let (status, h, _) = pedir(&app, get("/sw.js")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(

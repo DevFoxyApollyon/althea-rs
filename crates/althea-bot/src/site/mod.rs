@@ -947,6 +947,9 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
         .with_state(Arc::clone(&site))
         .merge(api)
         .layer(middleware::from_fn_with_state(site, porta))
+        // gzip/brotli conforme o navegador pede (o CSS de 200 KB vira uns 30 KB). Não comprime
+        // o Ao vivo (SSE), imagens nem respostas pequenas.
+        .layer(tower_http::compression::CompressionLayer::new())
 }
 
 #[cfg(test)]

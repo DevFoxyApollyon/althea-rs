@@ -1,10 +1,12 @@
-//! Log em texto para ler no console da Square Cloud: hora de Brasília, um ícone por nível,
-//! a mensagem e os campos como `nome: valor`, sem aspas nem JSON.
+//! Log em texto para ler no console da Square Cloud: uma coluna com a área do bot, um ícone
+//! por nível, a mensagem e os campos como `nome: valor`, sem aspas nem JSON.
 //!
 //! ```text
-//! 19/12 23:29:03  ✅ banco conectado · secundario: true
-//! 19/12 23:29:03  ⚠️ comandos de barra NÃO registrados ...
+//! 00:14:36 │ BANCO    │ ✅ banco conectado · secundario: true
+//! 00:14:39 │ BOT      │ ⚠️ comandos de barra NÃO registrados ...
 //! ```
+//!
+//! `LOG_HORA=0` tira a hora (a Square Cloud já mostra a dela); `LOG_CORES=0` tira as cores.
 
 use std::fmt::{self, Write as _};
 
@@ -15,7 +17,26 @@ use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
 use tracing_subscriber::registry::LookupSpan;
 
 /// Formato do [`tracing_subscriber::fmt`] usado com `LOG_FORMATO=texto`.
-pub struct Bonito;
+pub struct Bonito {
+    hora: bool,
+    cores: bool,
+}
+
+impl Bonito {
+    /// Lê `LOG_HORA` e `LOG_CORES` (as duas ligadas por padrão).
+    pub fn do_ambiente() -> Self {
+        let ligado = |nome: &str| std::env::var(nome).map_or(true, |v| v.trim() != "0");
+        Self {
+            hora: ligado("LOG_HORA"),
+            cores: ligado("LOG_CORES"),
+        }
+    }
+}
+
+const CINZA: &str = "\x1b[90m";
+const AMARELO: &str = "\x1b[33m";
+const VERMELHO: &str = "\x1b[31m";
+const FIM: &str = "\x1b[0m";
 
 impl<S, N> FormatEvent<S, N> for Bonito
 where
@@ -28,19 +49,95 @@ where
         mut escrita: Writer<'_>,
         evento: &Event<'_>,
     ) -> fmt::Result {
-        let segundos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
         let mut campos = Campos::default();
         evento.record(&mut campos);
-        writeln!(
-            escrita,
-            "{}  {} {}",
-            hora_de_brasilia(segundos),
-            icone(*evento.metadata().level(), &campos.mensagem),
-            campos.linha()
-        )
+        campos.mensagem = sem_prefixo(&campos.mensagem).to_owned();
+        let nivel = *evento.metadata().level();
+        let (area, cor_area) = area(evento.metadata().target());
+        let cor = |c: &'static str| if self.cores { c } else { "" };
+        let mut linha = String::new();
+        if self.hora {
+            let segundos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs() as i64);
+            let _ = write!(
+                linha,
+                "{}{}{} │ ",
+                cor(CINZA),
+                &hora_de_brasilia(segundos)[6..],
+                cor(FIM)
+            );
+        }
+        let cor_mensagem = match nivel {
+            Level::ERROR => cor(VERMELHO),
+            Level::WARN => cor(AMARELO),
+            _ => "",
+        };
+        let _ = write!(
+            linha,
+            "{}{area:<8}{} {}│{} {} {cor_mensagem}{}{}",
+            cor(cor_area),
+            cor(FIM),
+            cor(CINZA),
+            cor(FIM),
+            icone(nivel, &campos.mensagem),
+            campos.mensagem,
+            cor(FIM)
+        );
+        if !campos.resto.is_empty() {
+            let _ = write!(linha, "{}  · {}{}", cor(CINZA), campos.detalhes(), cor(FIM));
+        }
+        writeln!(escrita, "{linha}")
     }
+}
+
+/// A área do bot pelo módulo que gravou o log, com a cor da coluna.
+fn area(alvo: &str) -> (&'static str, &'static str) {
+    let mut partes = alvo.split("::");
+    let raiz = partes.next().unwrap_or_default();
+    let modulo = partes.next().unwrap_or_default();
+    if raiz.starts_with("althea_api") || raiz.starts_with("althea_mongo") {
+        return ("PONTE", "\x1b[35m");
+    }
+    match modulo {
+        "site" if alvo.contains("ponte_admin") => ("ADMIN", "\x1b[35m"),
+        "site" => ("SITE", "\x1b[36m"),
+        "ponte" => ("PONTE", "\x1b[35m"),
+        "banco" | "saude_banco" | "retencao" | "backup" => ("BANCO", "\x1b[34m"),
+        "auto_finalizador"
+        | "aviso_reivindicacao"
+        | "reivindicacao"
+        | "formulario"
+        | "apagadas"
+        | "mensagens"
+        | "strikes" => ("DENÚNCIA", "\x1b[32m"),
+        "comandos" if alvo.contains("denuncia") => ("DENÚNCIA", "\x1b[32m"),
+        "comandos" => ("COMANDO", "\x1b[32m"),
+        "espelhos" => ("ESPELHOS", "\x1b[33m"),
+        "membros" | "isentos" => ("MEMBROS", "\x1b[33m"),
+        "ranking_diario" => ("RANKING", "\x1b[33m"),
+        _ if raiz.starts_with("serenity") || raiz.starts_with("poise") => ("DISCORD", "\x1b[34m"),
+        _ => ("BOT", "\x1b[37m"),
+    }
+}
+
+/// Tira os prefixos antigos das mensagens (`[REPARO] `, `POLLER: `), já que a coluna da área
+/// diz de onde vem.
+fn sem_prefixo(mensagem: &str) -> &str {
+    let m = mensagem.trim_start();
+    if let Some(resto) = m.strip_prefix('[')
+        && let Some(fim) = resto.find("] ")
+        && fim <= 20
+    {
+        return &resto[fim + 2..];
+    }
+    if let Some(fim) = m.find(": ")
+        && fim >= 3
+        && m[..fim].chars().all(|c| c.is_uppercase() || c == ' ')
+    {
+        return &m[fim + 2..];
+    }
+    m
 }
 
 fn icone(nivel: Level, mensagem: &str) -> &'static str {
@@ -94,13 +191,12 @@ struct Campos {
 }
 
 impl Campos {
-    fn linha(&self) -> String {
-        let mut linha = self.mensagem.clone();
-        for (i, (nome, valor)) in self.resto.iter().enumerate() {
-            linha.push_str(if i == 0 { " · " } else { ", " });
-            let _ = write!(linha, "{nome}: {valor}");
-        }
-        linha
+    fn detalhes(&self) -> String {
+        self.resto
+            .iter()
+            .map(|(nome, valor)| format!("{nome}: {valor}"))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 }
 
@@ -148,7 +244,7 @@ mod testes {
     }
 
     #[test]
-    fn linha_com_campos() {
+    fn campos_area_e_prefixos() {
         let c = Campos {
             mensagem: "banco conectado".into(),
             resto: vec![
@@ -156,8 +252,20 @@ mod testes {
                 ("x".into(), "1".into()),
             ],
         };
-        assert_eq!(c.linha(), "banco conectado · secundario: true, x: 1");
+        assert_eq!(c.detalhes(), "secundario: true, x: 1");
         assert_eq!(icone(Level::INFO, "BOT ONLINE"), "✅");
         assert_eq!(icone(Level::WARN, "x"), "⚠️");
+        assert_eq!(area("althea::banco").0, "BANCO");
+        assert_eq!(area("althea::site::chat").0, "SITE");
+        assert_eq!(area("althea::site::ponte_admin").0, "ADMIN");
+        assert_eq!(area("althea::comandos::denuncia_envio").0, "DENÚNCIA");
+        assert_eq!(area("althea_api::gm").0, "PONTE");
+        assert_eq!(area("serenity::gateway").0, "DISCORD");
+        assert_eq!(area("althea").0, "BOT");
+        assert_eq!(sem_prefixo("[REPARO] Nenhum registro"), "Nenhum registro");
+        assert_eq!(sem_prefixo("POLLER: iniciado."), "iniciado.");
+        assert_eq!(sem_prefixo("CONTAS DUPLICADAS: Limpeza"), "Limpeza");
+        assert_eq!(sem_prefixo("BOT ONLINE"), "BOT ONLINE");
+        assert_eq!(sem_prefixo("banco: x"), "banco: x");
     }
 }
