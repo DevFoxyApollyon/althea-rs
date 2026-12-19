@@ -1,0 +1,11 @@
+{
+ "sugestoes": [
+  { "id": "s1", "autorId": "100000000000000001", "texto": "Colocar mais carros na concessionária.", "status": "analise", "criadaEm": "2026-12-18T10:00:00.000Z", "resposta": "Vamos ver isso.", "respondidaPor": "100000000000000003" },
+  { "id": "s2", "autorId": "100000000000000004", "texto": "Evento de corrida no fim de semana.", "status": "nova", "criadaEm": "2026-12-17T08:30:00.000Z", "resposta": "", "respondidaPor": null }
+ ],
+ "pessoas": {
+  "100000000000000001": { "nome": "Pessoa Teste", "avatar": null, "cor": "#3ba55c" },
+  "100000000000000003": { "nome": "Admin Teste", "avatar": null, "cor": null },
+  "100000000000000004": { "nome": "Outro Jogador", "avatar": null, "cor": null }
+ }
+}

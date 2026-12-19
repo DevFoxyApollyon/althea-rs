@@ -54,14 +54,14 @@ function mostrarAviso(item) {
   setTimeout(() => cartao.remove(), 8000);
 }
 
-async function alternarAvisos() {
+export async function alternarAvisos() {
   const ligar = !avisosLigados();
   gravar(CHAVE_AVISOS, ligar ? 'sim' : 'nao');
   if (ligar && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
   desenhar();
 }
 
-const ROTULO_SITUACAO = { aplicada: 'Aplicada', simulada: 'Simulada (modo teste)', ja_banido: 'Já estava banida' };
+export const ROTULO_SITUACAO = { aplicada: 'Aplicada', simulada: 'Simulada (modo teste)', ja_banido: 'Já estava banida' };
 
 export function telaAoVivo() {
   const dados = estado.aoVivo?.guildId === estado.guildId ? estado.aoVivo : null;

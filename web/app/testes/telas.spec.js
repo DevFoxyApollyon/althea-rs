@@ -17,6 +17,11 @@ async function simularApi(page, { logado = true } = {}) {
     if (caminho === 'chat/novas') return json(dados('chat_novas'));
     if (caminho === 'teste/pendentes') return json(dados('teste_pendentes'));
     if (caminho === 'ranking') return json(dados('ranking'));
+    if (caminho === 'nao-identificadas') return json(dados('nao_identificadas'));
+    if (caminho === 'sugestoes') return json(dados('sugestoes'));
+    if (caminho === 'sessoes') return json(dados('sessoes'));
+    if (caminho === 'numeros') return json(dados('numeros'));
+    if (caminho === 'ao-vivo') return json(dados('ao_vivo'));
     if (caminho === 'eventos') return rota.fulfill({ status: 204 });
     return json({});
   });
@@ -89,3 +94,62 @@ for (const [site, base] of [['antigo', '/'], ['novo', '/novo/']]) {
     });
   });
 }
+
+// Telas que já viraram Svelte: o HTML do site novo tem que ser o mesmo do antigo (mesmas tags,
+// classes, atributos e textos), para o CSS e quem usa não notarem a troca.
+// [rota, área salva no navegador (muda o que a tela mostra), texto que prova que os dados
+// simulados chegaram à tela].
+const ROTAS_IGUAIS = [
+  ['#/', null, 'Anti-RP em abordagem policial'], ['#/home', null, 'Servidor de teste'], ['#/ranking', null, 'Denúncias hoje'],
+  ['#/identificar', null, 'Sou eu'], ['#/sessoes', null, 'Chrome no Windows'],
+  ['#/sugestoes', 'jogador', 'Vamos ver isso.'], ['#/sugestoes', 'admin', 'Outro Jogador'],
+  ['#/ao-vivo', null, 'Fulano 1039'], ['#/numeros', 'admin', 'Horários de pico']
+];
+
+async function estrutura(page, base, rota, logado = true) {
+  await simularApi(page, { logado });
+  await page.goto(`${base}${rota}`);
+  await page.locator(logado ? '.aplicativo .principal' : 'main.entrada').waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(300);
+  return page.evaluate(() => {
+    const IGNORAR = new Set(['loading']);
+    const ler = (no) => {
+      if (no.nodeType === Node.TEXT_NODE) return no.textContent.trim() ? no.textContent.replace(/\s+/g, ' ').trim() : null;
+      if (no.nodeType !== Node.ELEMENT_NODE) return null;
+      const atributos = [...no.attributes]
+        // class="" e sem class dão na mesma.
+        .filter((a) => !IGNORAR.has(a.name) && !(a.name === 'class' && !a.value.trim()))
+        .map((a) => `${a.name}=${a.name === 'class' ? a.value.trim().split(/\s+/).sort().join(' ') : a.value}`)
+        .sort();
+      return [no.tagName.toLowerCase(), atributos, [...no.childNodes].map(ler).filter((x) => x !== null)];
+    };
+    return ler(document.querySelector('#app').firstElementChild);
+  });
+}
+
+test.describe('site novo igual ao antigo', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('althea-cookies', '1'));
+  });
+  test('entrada', async ({ browser }) => {
+    const antigo = await browser.newPage();
+    const novo = await browser.newPage();
+    for (const p of [antigo, novo]) await p.addInitScript(() => localStorage.setItem('althea-cookies', '1'));
+    expect(await estrutura(novo, '/novo/', '', false)).toEqual(await estrutura(antigo, '/', '', false));
+  });
+  for (const [rota, area, texto] of ROTAS_IGUAIS) {
+    test(`${rota}${area ? ` (${area})` : ''}`, async ({ browser }) => {
+      const antigo = await browser.newPage();
+      const novo = await browser.newPage();
+      for (const p of [antigo, novo]) {
+        await p.addInitScript((a) => {
+          localStorage.setItem('althea-cookies', '1');
+          if (a) localStorage.setItem('althea-area', a);
+        }, area || null);
+      }
+      expect(await estrutura(novo, '/novo/', rota)).toEqual(await estrutura(antigo, '/', rota));
+      await expect(novo.locator('.principal').getByText(texto, { exact: false }).first()).toBeVisible();
+    });
+  }
+});

@@ -7,7 +7,7 @@
   import { redesenho } from './ponte/desenho.svelte.js';
   import { areaPrincipal, faixasDoTopo } from './legado/principal.js';
   import { TELAS } from './telas/rotas.js';
-  import { telaEntrada } from '../../public/js/entrada.js';
+  import Entrada from './telas/Entrada.svelte';
   import { barraSuperior, menuLateral } from '../../public/js/navegacao.js';
   import { agendarAtualizacao, aoMudarRota, carregarArea, limparListasGuardadas } from '../../public/js/dados.js';
   import { iniciarPush } from '../../public/js/push.js';
@@ -108,7 +108,7 @@
     <p>Carregando o portal<span class="abertura-pontos"><i>.</i><i>.</i><i>.</i></span></p>
   </div>
 {:else if !estado.usuario}
-  <Legado desenhar={telaEntrada} />
+  <Entrada />
 {:else if !estado.servidores.length}
   <div class="aplicativo sem-menu">
     <Legado desenhar={barraSuperior} />

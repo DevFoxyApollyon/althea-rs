@@ -1,0 +1,7 @@
+{
+ "minhaConta": "123456",
+ "denuncias": [
+  { "id": "6b269e022eae8c673bcc6e51", "acusado": "123456+77777", "motivo": "DM na praça", "categoria": "RDM", "platform": "PC", "status": "pendente", "dataCriacao": "2026-12-18T10:00:00.000Z", "acusados": 2, "identificados": 1, "ehVoce": true },
+  { "id": "6b269e022eae8c673bcc6e52", "acusado": "55555", "motivo": "", "categoria": "Outros", "platform": "Mobile", "status": "aceita", "dataCriacao": "2026-12-17T08:30:00.000Z", "acusados": 1, "identificados": 0, "ehVoce": false }
+ ]
+}

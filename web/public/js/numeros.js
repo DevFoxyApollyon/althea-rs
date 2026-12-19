@@ -58,7 +58,7 @@ function graficoDeBarras(itens, descricao) {
   }));
 }
 
-const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+export const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 function blocoDePicos(numeros) {
   if (!numeros.porHora || !numeros.total) return null;
