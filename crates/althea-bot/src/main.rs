@@ -390,6 +390,11 @@ async fn ao_errar(erro: poise::FrameworkError<'_, &'static Dados, Erro>) {
     if let poise::FrameworkError::CommandCheckFailed { error: None, .. } = erro {
         return;
     }
+    // `!algo` que não é deste bot (ex.: `!forcar_ticket`, `!logdia` do bot de ticket): o Node
+    // ignorava calado, então aqui também.
+    if let poise::FrameworkError::UnknownCommand { .. } = erro {
+        return;
+    }
     if let Some(ctx) = erro.ctx() {
         ctx.data().metricas().erro(Instant::now());
     }
