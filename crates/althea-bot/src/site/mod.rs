@@ -720,8 +720,8 @@ async fn retorno(
     if crate::bloqueio::esta_bloqueado(&site.dados.banco, id.parse().unwrap_or(0)).await {
         return redirecionar("/?erro=bloqueado", &[limpar]);
     }
-    let avatar =
-        campo("avatar").map(|a| format!("https://cdn.discordapp.com/avatars/{id}/{a}.png?size=64"));
+    let avatar = campo("avatar")
+        .map(|a| format!("https://cdn.discordapp.com/avatars/{id}/{a}.webp?size=64"));
     let nome = campo("global_name")
         .or_else(|| campo("username"))
         .unwrap_or_default();

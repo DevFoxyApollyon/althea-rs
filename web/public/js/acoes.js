@@ -1,6 +1,6 @@
 // Ações que alteram dados: enviar provas, ações da staff, abrir denúncia.
 import { confirmar } from './confirmacao.js';
-import { carregarArea, carregarDetalhe, carregarLista, carregarSugestoes } from './dados.js';
+import { carregarArea, carregarDetalhe, carregarLista, carregarSugestoes, limparListasGuardadas } from './dados.js';
 import { desenhar } from './desenho.js';
 import { estado, raiz } from './estado.js';
 import { limparRascunhoDaDenuncia } from './nova.js';
@@ -159,6 +159,7 @@ export async function abrirDenuncia(botao, formulario) {
 export async function sair() {
   await desativarPush().catch(() => {});
   await api('/auth/sair', { method: 'POST' }).catch(() => {});
+  limparListasGuardadas();
   location.href = '/';
 }
 

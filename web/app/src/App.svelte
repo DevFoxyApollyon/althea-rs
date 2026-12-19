@@ -9,7 +9,7 @@
   import { TELAS } from './telas/rotas.js';
   import { telaEntrada } from '../../public/js/entrada.js';
   import { barraSuperior, menuLateral } from '../../public/js/navegacao.js';
-  import { agendarAtualizacao, aoMudarRota, carregarArea } from '../../public/js/dados.js';
+  import { agendarAtualizacao, aoMudarRota, carregarArea, limparListasGuardadas } from '../../public/js/dados.js';
   import { iniciarPush } from '../../public/js/push.js';
   import { rotaAtual } from '../../public/js/rotas.js';
   import { lerPreferencia, salvarPreferencia } from '../../public/js/tema.js';
@@ -52,6 +52,8 @@
       estado.guildId = dados.servidores.find(servidor => servidor.id === salvo)?.id || dados.servidores[0]?.id || null;
     } catch (erro) {
       if (erro.status !== 401) avisar('erro', erro.message);
+      // Sessão vencida ou saída: nada das listas guardadas fica no navegador.
+      else limparListasGuardadas();
       estado.usuario = null;
     }
     estado.site = await site;
@@ -100,7 +102,7 @@
       <span class="abertura-onda"></span>
       <span class="abertura-onda"></span>
       <span class="abertura-anel"></span>
-      <img src="/logo.png" alt="" />
+      <img src="/logo.webp" alt="" />
     </div>
     <div class="abertura-barra"><span></span></div>
     <p>Carregando o portal<span class="abertura-pontos"><i>.</i><i>.</i><i>.</i></span></p>

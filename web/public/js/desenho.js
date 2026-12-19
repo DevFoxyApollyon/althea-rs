@@ -9,7 +9,7 @@ import { telaSessoes } from './sessoes.js';
 import { telaDetalhe } from './caso.js';
 import { telaChat } from './chat.js';
 import { telaConfig } from './config.js';
-import { agendarAtualizacao, aoMudarRota, carregarArea } from './dados.js';
+import { agendarAtualizacao, aoMudarRota, carregarArea, limparListasGuardadas } from './dados.js';
 import { telaEntrada } from './entrada.js';
 import { telaHome } from './home.js';
 import { CHAVE_AREA, CHAVE_SERVIDOR, CHAVE_TEMA, estado, raiz } from './estado.js';
@@ -160,6 +160,8 @@ export async function iniciar() {
     estado.guildId = dados.servidores.find(servidor => servidor.id === salvo)?.id || dados.servidores[0]?.id || null;
   } catch (erro) {
     if (erro.status !== 401) avisar('erro', erro.message);
+    // Sessão vencida ou saída: nada das listas guardadas fica no navegador.
+    else limparListasGuardadas();
     estado.usuario = null;
   }
 

@@ -2882,3 +2882,30 @@ button.teste-cartao.rascunho { border-style: dashed; }
 .aviso-ao-vivo span span { display: block; margin-top: 2px; font-size: 13.5px; overflow-wrap: anywhere; }
 @keyframes aviso-ao-vivo-entra { from { transform: translateY(-8px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ao-vivo-ponto, .ao-vivo-lista li.nova, .aviso-ao-vivo { animation: none; } }
+
+/* Ajuste visual (dez/2026).
+   1. Cabeçalho da tabela alinhado com as linhas: o botão Finalizar fica fora da grade da
+      linha, então o cabeçalho reserva o mesmo espaço à direita (16 de folga + 80 do botão +
+      14 de margem). Abaixo de 1040px a coluna Envolvidos some também do cabeçalho.
+   2. Celular: os três números numa linha só, filtros em duas colunas (Ordem embaixo, inteira)
+      e o Finalizar no canto do cartão, na altura do número do caso. */
+.linha-finalizar { width: 80px; justify-content: center; }
+.tabela:has(.linha-finalizar) .tabela-colunas { padding-right: 110px; }
+@media (max-width: 1040px) {
+  .tabela-colunas { grid-template-columns: 124px minmax(0, 1fr) 124px 18px; }
+  .tabela-colunas > span:nth-child(3) { display: none; }
+}
+@media (max-width: 860px) {
+  .numeros.resumo { flex-wrap: nowrap; }
+  .numeros.resumo .numero, :root:not([data-tema="claro"]) .numeros.resumo .numero { flex: 1 1 0; min-width: 0; padding: 12px; }
+  .numeros.resumo .numero-texto > span { white-space: normal; line-height: 1.25; }
+
+  .tabela-ferramentas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .tabela-ferramentas label { display: grid; gap: 4px; justify-content: stretch; }
+  .tabela-ferramentas label:nth-child(3):last-child, .tabela-ferramentas label:has(#filtro-ordem) { grid-column: 1 / -1; }
+  .tabela-ferramentas select { width: 100%; min-width: 0; }
+
+  .linha:has(.linha-finalizar) { position: relative; }
+  .linha:has(.linha-finalizar) .caso-ref { min-height: 32px; align-items: center; padding-right: 96px; }
+  .linha > .linha-finalizar { position: absolute; right: 14px; bottom: 14px; margin: 0; }
+}

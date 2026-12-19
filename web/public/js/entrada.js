@@ -16,7 +16,7 @@ export function telaEntrada() {
     ),
     el('section', { class: 'entrada-acesso' },
       el('div', { class: 'entrada-cartao' },
-        el('img', { class: 'entrada-logo', src: '/logo.png', alt: `Logo de ${estado.site.nome}` }),
+        el('img', { class: 'entrada-logo', src: '/logo.webp', alt: `Logo de ${estado.site.nome}` }),
         el('h2', null, 'Entrar'),
         el('p', null, 'Use a mesma conta do Discord que você usa no servidor.'),
         falhou && el('div', { class: 'aviso erro', role: 'alert' }, 'O login não foi concluído. Tente de novo.'),

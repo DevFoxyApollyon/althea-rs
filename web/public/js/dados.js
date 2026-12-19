@@ -104,8 +104,48 @@ async function carregarBuscaDaStaff() {
   desenhar();
 }
 
+// Última fila e "minhas" de cada conta e servidor, guardadas no navegador: ao abrir o site a
+// lista aparece na hora e é trocada pela atual assim que a resposta chega. Saindo da conta,
+// tudo é apagado (limparListasGuardadas). Só a fila e as minhas: a lista do servidor depende
+// de página e filtros.
+const PREFIXO_LISTA = 'althea-lista:';
+const VALIDADE_LISTA_MS = 12 * 60 * 60 * 1000;
+const LIMITE_LISTA = 400_000;
+const chaveDaLista = (escopo) => estado.usuario?.id && estado.guildId && (escopo === 'fila' || escopo === 'minhas')
+  ? `${PREFIXO_LISTA}${estado.usuario.id}:${estado.guildId}:${escopo}` : null;
+
+function lerListaGuardada(escopo) {
+  const chave = chaveDaLista(escopo);
+  if (!chave) return null;
+  try {
+    const guardada = JSON.parse(localStorage.getItem(chave) || 'null');
+    if (!guardada || !Array.isArray(guardada.denuncias) || Date.now() - guardada.em > VALIDADE_LISTA_MS) return null;
+    return guardada.denuncias;
+  } catch { return null; }
+}
+
+function guardarLista(escopo, denuncias) {
+  const chave = chaveDaLista(escopo);
+  if (!chave) return;
+  try {
+    const texto = JSON.stringify({ em: Date.now(), denuncias });
+    if (texto.length > LIMITE_LISTA) localStorage.removeItem(chave);
+    else localStorage.setItem(chave, texto);
+  } catch { /* navegador sem espaço ou sem localStorage: só não guarda */ }
+}
+
+export function limparListasGuardadas() {
+  try {
+    for (const chave of Object.keys(localStorage)) if (chave.startsWith(PREFIXO_LISTA)) localStorage.removeItem(chave);
+  } catch { /* sem localStorage */ }
+}
+
 export async function carregarLista(escopo) {
   if (!estado.guildId) return;
+  if (!estado.listas[escopo]?.length) {
+    const guardada = lerListaGuardada(escopo);
+    if (guardada) estado.listas[escopo] = guardada;
+  }
   estado.carregando[escopo] = true;
   desenhar();
   // Só a resposta do pedido mais recente vale: as antigas chegam fora de ordem.
@@ -123,6 +163,7 @@ export async function carregarLista(escopo) {
     const resultado = await api(`/api/denuncias?${parametros}`);
     if (pedido !== pedidos[escopo]) return;
     estado.listas[escopo] = resultado.denuncias;
+    guardarLista(escopo, resultado.denuncias);
     if (escopo === 'admin') {
       estado.paginaAdmin = resultado.pagina || 1;
       estado.totalPaginasAdmin = resultado.totalPaginas || 1;
