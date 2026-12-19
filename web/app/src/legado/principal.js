@@ -22,6 +22,22 @@ import { telaSugestoes } from '../../../public/js/sugestoes.js';
 import { telaTeste, telaTesteAdmin } from '../../../public/js/teste.js';
 import { el, papeisAtuais, servidorAtual } from '../../../public/js/util.js';
 
+// Avisos do topo da área principal (modo somente leitura e faixa de avisos), na ordem em que o
+// site antigo os punha no começo da tela.
+export function faixasDoTopo() {
+  const rota = rotaAtual();
+  const p = papeisAtuais();
+  const nos = [];
+  if (servidorAtual()?.somenteLeitura) {
+    nos.push(el('div', { class: 'aviso somente-leitura', role: 'status' }, el('span', null, p.responsavel
+      ? 'O site está em modo somente leitura: só você, responsável, consegue enviar e alterar. Desligue no Painel do bot quando a manutenção acabar.'
+      : 'O site está em modo somente leitura para manutenção. Dá para consultar tudo, mas não enviar nem alterar por enquanto.')));
+  }
+  const faixa = rota.tipo !== 'avisos' && faixaDeAvisos();
+  if (faixa) nos.push(faixa);
+  return nos;
+}
+
 export function areaPrincipal() {
   const rota = rotaAtual();
   const p = papeisAtuais();

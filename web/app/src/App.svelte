@@ -5,7 +5,8 @@
   import Legado from './Legado.svelte';
   import { CHAVE_AREA, CHAVE_SERVIDOR, CHAVE_TEMA, estado } from './ponte/estado.svelte.js';
   import { redesenho } from './ponte/desenho.svelte.js';
-  import { areaPrincipal } from './legado/principal.js';
+  import { areaPrincipal, faixasDoTopo } from './legado/principal.js';
+  import { TELAS } from './telas/rotas.js';
   import { telaEntrada } from '../../public/js/entrada.js';
   import { barraSuperior, menuLateral } from '../../public/js/navegacao.js';
   import { agendarAtualizacao, aoMudarRota, carregarArea } from '../../public/js/dados.js';
@@ -22,6 +23,12 @@
     hash;
     redesenho.vez;
     return rotaAtual();
+  });
+
+  // Tela já feita em Svelte para esta rota (e a pessoa pode abrir); senão, a antiga.
+  const nativa = $derived.by(() => {
+    const tela = TELAS[rota.tipo];
+    return tela && (!tela.pode || tela.pode(papeisAtuais())) ? tela.componente : null;
   });
 
   $effect(() => {
@@ -114,7 +121,14 @@
   <div class="aplicativo rota-{rota.tipo} area-{rota.tipo === 'home' ? 'neutra' : estado.area}">
     <Legado desenhar={barraSuperior} />
     <Legado desenhar={menuLateral} />
-    <Legado desenhar={areaPrincipal} />
+    {#if nativa}
+      {@const Tela = nativa}
+      <Tela>
+        {#snippet topo()}<Legado desenhar={faixasDoTopo} />{/snippet}
+      </Tela>
+    {:else}
+      <Legado desenhar={areaPrincipal} />
+    {/if}
   </div>
 {/if}
 
