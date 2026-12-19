@@ -1,3 +1,6 @@
 target/
 .env
 *.zip
+
+# Site novo (Svelte): dependências do build
+web/app/node_modules/

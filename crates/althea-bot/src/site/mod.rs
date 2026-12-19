@@ -851,6 +851,28 @@ async fn pagina_inicial(State(site): State<SiteEstado>) -> Response {
     }
 }
 
+/// Site novo em Svelte (web/app, build em web/public/novo), aberto em /novo/ enquanto as telas
+/// passam do site antigo para os componentes. O endereço sem barra vai para o com barra.
+async fn pagina_nova(State(site): State<SiteEstado>, req: Request) -> Response {
+    if req.uri().path() == "/novo" {
+        return axum::response::Redirect::permanent("/novo/").into_response();
+    }
+    let Some(pasta) = &site.pasta else {
+        return ErroHttp::novo(404, "Rota não encontrada.").into_response();
+    };
+    match tokio::fs::read(pasta.join("novo").join("index.html")).await {
+        Ok(html) => (
+            [
+                (header::CACHE_CONTROL, "no-store"),
+                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            ],
+            html,
+        )
+            .into_response(),
+        Err(_) => ErroHttp::novo(404, "Rota não encontrada.").into_response(),
+    }
+}
+
 async fn servir(pasta: &Path, uri: Uri, req: Request) -> Response {
     let mut req = req;
     *req.uri_mut() = uri;
@@ -896,6 +918,9 @@ async fn arquivo_comum(State(site): State<SiteEstado>, req: Request) -> Response
     if r.status().is_success() {
         let cache = if caminho.ends_with(".html") || caminho.ends_with("sw.js") {
             "no-store"
+        } else if caminho.starts_with("/novo/assets/") {
+            // O build do site novo põe o hash do conteúdo no nome: nunca muda.
+            "public, max-age=31536000, immutable"
         } else if [".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"]
             .iter()
             .any(|e| caminho.ends_with(e))
@@ -916,7 +941,9 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
     let mut rotas: Router<SiteEstado> = Router::new()
         .route("/", get(pagina_inicial))
         .route("/index.html", get(pagina_inicial))
-        .route("/v/{versao}/{*resto}", get(arquivo_da_versao));
+        .route("/v/{versao}/{*resto}", get(arquivo_da_versao))
+        .route("/novo", get(pagina_nova))
+        .route("/novo/", get(pagina_nova));
     if site.config.is_some() {
         let api_site_rotas: Router<SiteEstado> = Router::new()
             .merge(sessoes::rotas())

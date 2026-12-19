@@ -60,3 +60,22 @@ jobs:
           name: althea-linux-musl
           path: target/x86_64-unknown-linux-musl/release/althea
           retention-days: 30
+
+  # Site novo em Svelte (web/app): o build tem que estar em dia com o que foi para o git
+  # (web/public/novo é o que o bot serve em /novo/).
+  site-svelte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/app/package-lock.json
+      - run: npm ci
+        working-directory: web/app
+      - run: npm run build
+        working-directory: web/app
+      - name: Build igual ao do git
+        run: git diff --exit-code -- web/public/novo
