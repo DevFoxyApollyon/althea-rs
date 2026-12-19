@@ -24,7 +24,7 @@ continua no ar até o Rust fazer 100%, conferido parte por parte.
 | 5 | Staff: `/rank`, ranking semanal, `/provastaff`, `/tempban`, senha da staff, strikes | ✅ `/rank`, `!rank`, ranking diário, `/provastaff` (o envio do aceite ao jogo vai com a ponte) e strikes. `/tempban` e senha da staff foram para a etapa 7, porque dependem da ponte |
 | 6 | Configuração: `/painel`, isentos, bloqueio, nickname, contas duplicadas, `/link`, corrigir e apagar mensagem, espelhos | ✅ eventos de mensagem, log da apagada, `/link`, apelidos, contas duplicadas, bloqueio, `/painel`, isentos, limpeza dos espelhos e `!status`. Bloquear pela tela vem com o painel da ponte (etapa 7) |
 | 7 | Ponte completa: `/ponte`, `/desbanir`, incertos, troca de ban, Relatório de punições, alertas | ✅ 7a: jogadores do aceite, embed da gamemode, `registrarAceite`, Aceitar da Cadeia Staff (envia ao jogo), troca de ban, botões Enviar, Cancelar (volta à Cadeia Staff), Sem ir ao jogo e Usar sugestão, aviso de aplicada no Relatório, worker dos eventos da API (resultado, registro de aplicada, fechamento, troca). Editar (menu e formulário), Cadastrar motivo (reclassifica a fila e envia). 7b: pedidos incertos (consulta da conta antes de reenviar, aviso com Foi aplicada/Reenviar, botões do embed travado). Alertas da ponte (selo, IP bloqueado, devoluções, gamemode sem conectar ou pausada). Senha da Cadeia Staff (Aceitar e Recusar). `/desbanir` (link da denúncia ou ID da conta, aviso do resultado no Relatório). `/tempban` (registro já aceito ou correção pelo link) e envio do aceite das provas ao jogo. 7c: `/ativar`, `/ponte motivos`, `/ponte gamemode` (credenciais, pausar, retomar, limites) e `/ponte-codigo`. 7d: Corrigir denúncia refaz a punição na fila. `corrigirBanSomado`, `desativarGuild` e a lista de bloqueio são do site (etapa 8) |
-| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | ✅ 8a–8f: base do site, acesso, denúncias, staff, Ao vivo por SSE, chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` da ponte (menos a troca da chave mestra pelo painel) |
+| 8 | Site: login Discord, sessões, rotas, chat, Ao vivo (SSE), Web Push, `/admin` | ✅ 8a–8f: base do site, acesso, denúncias, staff, Ao vivo por SSE, chat, teste, avisos, sugestões, jogadores, painel do bot, gestão, rascunho, motivos, push e `/admin` da ponte |
 | 9 | Operação: backup, batimento, memória, retenção, saúde do banco | ✅ agendador, memória, batimento, backup diário (e `althea fazer-backup`), saúde do banco, registro de erros, aviso de reivindicação, PC fora da ponte e registro dos comandos por servidor |
 | 10 | Troca na Square Cloud | 🟡 preparada, não feita: `scripts/pacote-bot.ps1` e o passo a passo em `docs/TROCA_SQUARECLOUD.md` (backup, parar o Node, subir, conferir, voltar). Pronto quando: uma semana sem diferença, com autorização do dono |
 
@@ -97,7 +97,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `services/ponteSamp/alertasGm.js` → `ponte/alertas.rs` (selo, IP bloqueado e devoluções chegam pelos eventos da API)
 - [x] `services/ponteSamp/aoVivo.js` ✅ (`site/eventos.rs`, avisos pelos change streams do MongoDB)
 - [x] `services/ponteSamp/avisoOrganizacao.js` ✅ `ponte/organizacao.rs` e `ponte/aviso.rs` (`punicaoLegivel` em `motivos.rs`)
-- [ ] `services/ponteSamp/chaveMestra.js` 🟡 ler a chave e a impressão (`/admin/api/chave`); a troca com recifragem e gravação no `.env` não foi portada (precisa de autorização do dono)
+- [x] `services/ponteSamp/chaveMestra.js` ✅ (`ponte/chave_mestra.rs`: recifra as credenciais, vale na hora para o bot e a API (`althea_cifra::definir_chave_trocada`), grava no `.env` da pasta do bot e desfaz se o banco falhar; teste no banco)
 - [x] `services/ponteSamp/cifra.js` ✅ althea-cifra
 - [x] `services/ponteSamp/conexoesGm.js` ✅ (`ponte/gestao.rs`)
 - [x] `services/ponteSamp/constantes.js` ✅ tabelas e limites em `motivos.rs`, `ponte/gm.rs` e `site/ponte_admin.rs`; os enums viram textos nas consultas
@@ -106,7 +106,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `services/ponteSamp/eventosGm.js` ✅ `ponte/eventos.rs` e `ponte/alertas.rs` (sem repasse: o bot sempre processa). Nunca rodar junto com o worker do Node no mesmo banco
 - [x] `services/ponteSamp/gestao.js` ✅ (`ponte/gestao.rs` e `ponte/punicao.rs`; `desativarGuild` e `limparFila` em `site/ponte_admin.rs`)
 - [x] `services/ponteSamp/incertosGm.js` → `ponte/incertos.rs` (job de 30 s, liga com `PONTE_SAMP_ATIVA=1`)
-- [ ] `services/ponteSamp/limpezaPc.js` 🟡 (`ponte/limpeza_pc.rs`: devolve à gamemode o que o PC estava aplicando e posta os embeds que faltam; a parte que APAGA dados do PC não foi portada (o Node já apagou; apagar no Rust precisa de autorização))
+- [x] `services/ponteSamp/limpezaPc.js` ✅ (`ponte/limpeza_pc.rs`: apaga `ponteinstalacoes`, a auditoria do PC e os campos `executor`, `limitePcs` e `templates` (autorizado pelo dono), devolve à gamemode o que o PC estava aplicando e posta os embeds que faltam; teste no banco)
 - [x] `services/ponteSamp/motivos.js` ✅ `obterTabela`, `salvarTabela`, `cadastrarMotivo` em `motivos.rs`; `tabelaParaTexto` e `textoParaTabela` em `ponte/gestao.rs`
 - [x] `services/ponteSamp/pedidosGm.js` ✅ entrega e resultado na `althea-api`; o resto em `ponte/eventos.rs` e `ponte/incertos.rs`
 - [x] `services/ponteSamp/protocoloGm.js` ✅ althea-gm-protocolo
@@ -121,7 +121,7 @@ Na Square Cloud o app de hoje continua sendo a `althea-api` (só a API da gamemo
 - [x] `site/categorias.js` ✅ (`site/categorias.rs`)
 - [x] `site/configSite.js` ✅ (`site/categorias.rs`)
 - [x] `site/interacaoSite.js` ✅ (`site/interacao.rs` e `Resposta::do_site`: o site chama as mesmas funções dos botões)
-- [x] `site/ponte/admin.js` ✅ (`site/ponte_admin.rs`: 404 para quem não foi liberado, limite de 120/min, token CSRF, só o dono para mudar; teste de ponta a ponta em `testes_http.rs`). A troca da chave mestra pelo painel responde 409: no Rust a chave é lida ao ligar (precisa de autorização para mudar o `.env`)
+- [x] `site/ponte/admin.js` ✅ (`site/ponte_admin.rs`: 404 para quem não foi liberado, limite de 120/min, token CSRF, só o dono para mudar, troca da chave mestra; teste de ponta a ponta em `testes_http.rs`)
 - [x] `site/ponte/apiGamemode.js` ✅ API da gamemode (althea-api)
 - [x] `site/ponte/repasseGm.js` ✅ não se aplica: no Rust a própria `althea-api` atende a gamemode, não há o que repassar
 - [x] `site/previa.js` ✅ não se aplica: prévia de desenvolvimento do Node (dados de exemplo, sem banco); no Rust os testes HTTP sobem o site com banco de teste

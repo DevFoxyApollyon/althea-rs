@@ -14,9 +14,84 @@ use poise::serenity_prelude::Context;
 
 use crate::estado::Dados;
 
-/// `limparDadosDoPc` (sem a parte que apaga). Devolve o que mudou, para o log.
+/// Ações da auditoria que só o PC fazia (`ACOES_DO_PC`).
+pub const ACOES_DO_PC: [&str; 13] = [
+    "fila",
+    "executar",
+    "aplicar",
+    "cancelar",
+    "auth_falhou",
+    "hwid_diferente",
+    "guild_inativa",
+    "ping",
+    "retirar",
+    "remover",
+    "limpar",
+    "nota",
+    "relatorio",
+];
+
+/// A parte de `limparDadosDoPc` que apaga o que era só do PC.
+pub async fn apagar_dados_do_pc(dados: &Dados, feito: &mut Document) {
+    let Some(db) = dados.banco.db_secundario() else {
+        return;
+    };
+    // PCs cadastrados (hash dos tokens): a coleção inteira sai.
+    let existe = db
+        .list_collection_names()
+        .filter(doc! { "name": "ponteinstalacoes" })
+        .await
+        .is_ok_and(|n| !n.is_empty());
+    if existe
+        && db
+            .collection::<Document>("ponteinstalacoes")
+            .drop()
+            .await
+            .is_ok()
+    {
+        feito.insert("instalacoes", true);
+    }
+    // Auditoria do PC (e qualquer registro ligado a um PC).
+    if let Ok(r) = db
+        .collection::<Document>("ponteusos")
+        .delete_many(doc! { "$or": [
+            { "acao": { "$in": ACOES_DO_PC.to_vec() } },
+            { "instalacaoId": { "$ne": Bson::Null, "$exists": true } },
+        ] })
+        .await
+        && r.deleted_count > 0
+    {
+        feito.insert("registros", i64::try_from(r.deleted_count).unwrap_or(0));
+    }
+    // Campos que só o PC usava.
+    if let Ok(r) = db
+        .collection::<Document>("ponteservidores")
+        .update_many(
+            doc! { "$or": [
+                { "executor": { "$exists": true } },
+                { "limitePcs": { "$exists": true } },
+                { "templates": { "$exists": true } },
+            ] },
+            doc! { "$unset": { "executor": "", "limitePcs": "", "templates": "" } },
+        )
+        .await
+        && r.modified_count > 0
+    {
+        feito.insert("servidores", i64::try_from(r.modified_count).unwrap_or(0));
+    }
+    let _ = db
+        .collection::<Document>("pontecodigos")
+        .update_many(
+            doc! { "limitePcs": { "$exists": true } },
+            doc! { "$unset": { "limitePcs": "" } },
+        )
+        .await;
+}
+
+/// `limparDadosDoPc`. Devolve o que mudou, para o log.
 pub async fn passar_para_a_gamemode(ctx: &Context, dados: &Dados) -> Document {
     let mut feito = doc! {};
+    apagar_dados_do_pc(dados, &mut feito).await;
     let (Some(punicoes), Some(pedidos), Some(servidores)) = (
         dados.banco.secundaria("pontepunicoes"),
         dados.banco.secundaria("pontepedidosgm"),
@@ -125,7 +200,70 @@ pub async fn passar_para_a_gamemode(ctx: &Context, dados: &Dados) -> Document {
         feito.insert("embeds", embeds);
     }
     if !feito.is_empty() {
-        tracing::info!("[Ponte] Dados do PC da staff passados para a gamemode: {feito}");
+        tracing::info!("[Ponte] Dados do PC da staff removidos: {feito}");
     }
     feito
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[tokio::test]
+    async fn apaga_so_o_que_era_do_pc() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let banco = crate::banco::Banco::conectar(
+            &uri.replace("/?", "/althea_pc_p?"),
+            Some(&uri.replace("/?", "/althea_pc_s?")),
+        )
+        .await
+        .expect("conecta");
+        let dados = Dados::new(banco, None, None);
+        let db = dados.banco.db_secundario().expect("sec").clone();
+        db.drop().await.ok();
+        db.collection::<Document>("ponteinstalacoes")
+            .insert_one(doc! { "hash": "x" })
+            .await
+            .expect("grava");
+        let usos = db.collection::<Document>("ponteusos");
+        usos.insert_many([
+            doc! { "acao": "executar" },
+            doc! { "acao": "editar", "instalacaoId": "pc1" },
+            doc! { "acao": "editar", "instalacaoId": Bson::Null },
+            doc! { "acao": "gm_resultado" },
+        ])
+        .await
+        .expect("grava");
+        let servs = db.collection::<Document>("ponteservidores");
+        servs
+            .insert_one(doc! { "guildId": "1", "executor": "pc", "limitePcs": 2, "gm": { "modoTeste": true } })
+            .await
+            .expect("grava");
+
+        let mut feito = doc! {};
+        apagar_dados_do_pc(&dados, &mut feito).await;
+        assert_eq!(
+            feito,
+            doc! { "instalacoes": true, "registros": 2_i64, "servidores": 1_i64 }
+        );
+        assert!(
+            !db.list_collection_names()
+                .await
+                .expect("lista")
+                .contains(&"ponteinstalacoes".to_owned())
+        );
+        assert_eq!(usos.count_documents(doc! {}).await.expect("conta"), 2);
+        let s = servs.find_one(doc! {}).await.expect("lê").expect("tem");
+        assert!(
+            s.get("executor").is_none() && s.get("limitePcs").is_none() && s.get("gm").is_some()
+        );
+
+        // Sem nada do PC, não muda nada.
+        let mut de_novo = doc! {};
+        apagar_dados_do_pc(&dados, &mut de_novo).await;
+        assert!(de_novo.is_empty());
+        db.drop().await.ok();
+    }
 }

@@ -1751,10 +1751,7 @@ async fn desbloquear(
 // ---------- chave mestra e guia ----------
 
 fn chave_env() -> String {
-    std::env::var("PONTE_CHAVE_MESTRA")
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
+    althea_cifra::texto_da_chave_atual()
 }
 
 /// `impressaoDaChave`: 8 letras do SHA-256 da chave (vazio se a chave é inválida).
@@ -1779,18 +1776,42 @@ async fn chave(State(site): State<SiteEstado>) -> Res {
     }))
 }
 
-/// A troca da chave mestra recifra os segredos e grava no `.env`; no Rust a chave
-/// é lida uma vez ao ligar (a API da gamemode guarda a dela), então trocar com o
-/// bot no ar deixaria a API com a chave velha. Fica para depois da migração.
-async fn trocar_chave(Extension(u): Extension<Usuario>, CorpoJson(c): CorpoJson) -> Res {
+/// Troca a chave mestra: recifra os segredos das credenciais, vale na hora para o bot e a
+/// API e grava no `.env` desta máquina. A resposta traz a chave nova uma vez, para o dono
+/// colar no `.env` do PC antes do próximo zip.
+async fn trocar_chave(
+    State(site): State<SiteEstado>,
+    Extension(u): Extension<Usuario>,
+    CorpoJson(c): CorpoJson,
+) -> Res {
     so_dono(&u)?;
     if c.get("confirmar").and_then(Value::as_str) != Some("TROCAR") {
         return Err(erro(400, "Confirme digitando TROCAR."));
     }
-    Err(erro(
-        409,
-        "No bot em Rust a troca da chave mestra pelo painel ainda não está disponível. A chave atual continua valendo.",
-    ))
+    let arquivo = crate::ponte::chave_mestra::arquivo_env();
+    let t = crate::ponte::chave_mestra::trocar(site.dados, &arquivo)
+        .await
+        .map_err(|e| erro(409, &e))?;
+    let impressao = impressao_da_chave(&t.chave);
+    registrar_uso(
+        &site,
+        "",
+        "gm_credencial",
+        doc! {
+            "sub": "chave_mestra", "via": "admin", "por": &u.id, "impressao": &impressao,
+            "recifradas": i64::try_from(t.recifradas).unwrap_or(0),
+            "ilegiveis": i64::try_from(t.ilegiveis).unwrap_or(0), "envGravado": t.env_gravado,
+        },
+    )
+    .await;
+    tracing::info!(
+        "Chave mestra da ponte trocada pelo dono (impressão {impressao}, {} credencial(is) recifrada(s)).",
+        t.recifradas
+    );
+    ok(json!({
+        "ok": true, "chave": t.chave, "impressao": impressao, "recifradas": t.recifradas,
+        "ilegiveis": t.ilegiveis, "envGravado": t.env_gravado,
+    }))
 }
 
 async fn guia(State(site): State<SiteEstado>) -> Res {

@@ -113,9 +113,11 @@ Os dois usam o mesmo banco e os mesmos formatos, então o Node continua de onde 
 preciso restaurar backup, a não ser que um dado tenha sido estragado. Nesse caso, use
 `restaurar-backup` com o nome da cópia do passo 1 (prévia primeiro).
 
-## Fica de fora do Rust por enquanto (precisa de decisão do dono)
+## Depois da troca
 
-- Trocar a chave mestra pelo `/admin` responde 409. Com o Rust, a troca exige parar o bot, recifrar
-  e gravar o `.env`, e essa parte não foi portada.
-- `limpezaPc`: a parte que **apaga** dados do PC não foi portada. O Node já apagou o que havia.
-- Os outros itens 🟡 de `MIGRACAO.md`.
+- O Rust apaga, ao ligar, o que ainda restar do PC da staff (`ponteinstalacoes`, auditoria
+  do PC e campos `executor`, `limitePcs`, `templates`), como o Node fazia. Sem nada do PC,
+  não muda nada.
+- Trocar a chave mestra pelo `/admin` grava a chave nova no `.env` **da Square Cloud**. Cole
+  a mesma chave no `.env` do PC antes de montar o próximo zip, senão o zip leva a antiga e as
+  gamemodes param de autenticar.

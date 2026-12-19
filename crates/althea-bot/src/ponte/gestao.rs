@@ -175,7 +175,7 @@ async fn ativar_guild(dados: &Dados, codigo: &str, guild: &str, user: &str) -> R
 // ---------- credenciais da gamemode (conexoesGm.js) ----------
 
 fn chave_mestra() -> Option<althea_cifra::ChaveMestra> {
-    althea_cifra::ChaveMestra::de_base64(&std::env::var("PONTE_CHAVE_MESTRA").ok()?).ok()
+    althea_cifra::ChaveMestra::de_base64(&althea_cifra::texto_da_chave_atual()).ok()
 }
 
 /// `gerarSegredo`: 32 bytes em hex.

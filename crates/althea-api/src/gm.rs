@@ -280,7 +280,9 @@ async fn autenticar_pedido(
             "Ponte desligada.",
         ));
     }
-    let Some(chave) = &estado.chave else {
+    // Trocada pelo /admin com o bot no ar: vale no lugar da lida ao ligar.
+    let trocada = althea_cifra::chave_trocada();
+    let Some(chave) = trocada.as_ref().or(estado.chave.as_ref()) else {
         return Err(recusa(
             StatusCode::SERVICE_UNAVAILABLE,
             "",

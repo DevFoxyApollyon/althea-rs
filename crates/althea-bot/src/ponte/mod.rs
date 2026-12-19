@@ -4,6 +4,7 @@ pub mod alertas;
 pub mod alvos;
 pub mod aviso;
 pub mod botoes;
+pub mod chave_mestra;
 pub mod desbanir;
 pub mod editar;
 pub mod eventos;

@@ -88,6 +88,45 @@ fn decodificar(campo: &str) -> Result<Vec<u8>, ErroCifra> {
     STANDARD.decode(campo).map_err(|_| ErroCifra::Formato)
 }
 
+/// Chave trocada com o bot no ar (`/admin`, troca da chave mestra): vale no lugar da
+/// `PONTE_CHAVE_MESTRA` lida ao ligar, para o bot e a API do mesmo processo.
+static TROCADA: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Passa a usar esta chave (base64 de 32 bytes) no processo inteiro.
+pub fn definir_chave_trocada(base64: Option<String>) {
+    *TROCADA
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = base64;
+}
+
+/// A chave trocada no processo, se houve troca.
+pub fn chave_trocada() -> Option<ChaveMestra> {
+    let t = TROCADA
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()?;
+    ChaveMestra::de_base64(&t).ok()
+}
+
+/// O texto da chave em uso: a trocada ou a `PONTE_CHAVE_MESTRA` do ambiente.
+pub fn texto_da_chave_atual() -> String {
+    TROCADA
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+        .or_else(|| std::env::var("PONTE_CHAVE_MESTRA").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
+/// `gerarChaveMestra`: 32 bytes aleatórios em base64.
+pub fn gerar_chave() -> String {
+    let mut b = [0u8; 32];
+    rand::fill(&mut b);
+    STANDARD.encode(b)
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
