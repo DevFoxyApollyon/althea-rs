@@ -887,7 +887,9 @@ stock bool:Althea_Iniciar()
 
 	s_horaInicio = gettime();
 	s_proximaBusca = s_horaInicio + 5;
-	s_timer = SetTimer("Althea_Tick", ALT_TICK_MS, true);
+	// Nome num array comum: no a_samp antigo (não const-correto) o texto fixo dá aviso 239.
+	static nomeTick[] = "Althea_Tick";
+	s_timer = SetTimer(nomeTick, ALT_TICK_MS, true);
 	s_iniciado = true;
 	static inicio[7];
 	strmid(inicio, s_id, 0, 6, sizeof inicio);

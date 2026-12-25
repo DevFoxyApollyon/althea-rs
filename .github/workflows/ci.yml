@@ -109,7 +109,7 @@ jobs:
           mkdir -p pawn/inc pawn/dl && cd pawn/dl
           gh release download v3.10.11 -R openmultiplayer/compiler -p "pawnc-3.10.11-windows.zip"
           7z x -y -o.. pawnc-3.10.11-windows.zip > /dev/null
-          gh api repos/pawn-lang/samp-stdlib/tarball/7b194986946f64e8c0a4d4223aafec704ffd6b88 > samp.tgz
+          gh api repos/pawn-lang/samp-stdlib/tarball/8ffb055624308b25521665b60e78b5e6e6b3717f > samp.tgz
           gh api repos/pawn-lang/pawn-stdlib/tarball/e96507d9a6ddaae5bb0f3ec31479ba805aeff964 > pawn.tgz
           mkdir samp pawnstd && tar -xzf samp.tgz -C samp --strip-components=1 && tar -xzf pawn.tgz -C pawnstd --strip-components=1
           cp samp/*.inc pawnstd/*.inc ../inc/
