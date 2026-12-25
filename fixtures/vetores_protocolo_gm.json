@@ -81,5 +81,23 @@
       "canonico": "link\n65f0a1b2c3d4e5f6a7b8c9d0|https://discord.com/channels/595732094899060736/1100000000000000000/1200000000000000000",
       "seloLink": "f07c8bc05b07da4a6cae124006f8e6945e4ce21e1477221602076cdbee4d6be0"
     }
+  ],
+  "acumulos": [
+    {
+      "id": "65f0a1b2c3d4e5f6a7b8c9d0",
+      "tempo": 5,
+      "tempoAnterior": 2,
+      "tempoNovo": 3,
+      "canonico": "acumulo\n65f0a1b2c3d4e5f6a7b8c9d0|2|3",
+      "seloAcumulo": "b6e9c100748a48612ac075520326b15ae6718fa8129bbe417d3dbfcb8e47448c"
+    },
+    {
+      "id": "65f0a1b2c3d4e5f6a7b8c9d0",
+      "tempo": 90,
+      "tempoAnterior": 87,
+      "tempoNovo": 3,
+      "canonico": "acumulo\n65f0a1b2c3d4e5f6a7b8c9d0|87|3",
+      "seloAcumulo": "0a72119f56b163b30ee0ea1dcbdc2d78fb99a709a51146135d56c449c332ecaf"
+    }
   ]
 }

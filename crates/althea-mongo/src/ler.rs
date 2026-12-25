@@ -81,6 +81,8 @@ pub fn pedido_entregue(d: &Document) -> PedidoEntregue {
         aprovado_por: texto(d, "aprovadoPor"),
         emitido_em: inteiro(d, "emitidoEm").unwrap_or(0),
         teste: verdadeiro(d, "teste"),
+        tempo_anterior: inteiro(d, "tempoAnterior").unwrap_or(0),
+        tempo_novo: inteiro(d, "tempoNovo").unwrap_or(0),
     }
 }
 

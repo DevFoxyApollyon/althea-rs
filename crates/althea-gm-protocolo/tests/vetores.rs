@@ -88,3 +88,31 @@ fn links() {
         assert_eq!(selo_link(&segredo, &id, &link), Some(texto(l, "seloLink")));
     }
 }
+
+#[test]
+fn acumulos() {
+    let v = vetores();
+    let segredo = texto(&v, "segredo");
+    let lista = v["acumulos"].as_array().expect("acumulos");
+    assert!(!lista.is_empty());
+    for a in lista {
+        let id = texto(a, "id");
+        let n = |k: &str| a[k].as_i64().expect("número");
+        let (tempo, anterior, novo) = (n("tempo"), n("tempoAnterior"), n("tempoNovo"));
+        assert_eq!(canonico_acumulo(&id, anterior, novo), texto(a, "canonico"));
+        assert_eq!(
+            selo_acumulo(&segredo, &id, "ban", tempo, anterior, novo),
+            Some(texto(a, "seloAcumulo"))
+        );
+        // Números que não fecham, cadeia ou sem acúmulo: o pedido vai sem os campos.
+        assert_eq!(
+            selo_acumulo(&segredo, &id, "ban", tempo + 1, anterior, novo),
+            None
+        );
+        assert_eq!(
+            selo_acumulo(&segredo, &id, "cadeia", tempo, anterior, novo),
+            None
+        );
+        assert_eq!(selo_acumulo(&segredo, &id, "ban", novo, 0, novo), None);
+    }
+}

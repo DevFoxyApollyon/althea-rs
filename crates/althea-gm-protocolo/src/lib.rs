@@ -131,6 +131,25 @@ pub fn selo_link(segredo: &str, id: &str, link: &str) -> Option<String> {
     link_de_denuncia_valido(link).then(|| hmac_hex(segredo, &canonico_link(id, link)))
 }
 
+pub fn canonico_acumulo(id: &str, anterior: i64, novo: i64) -> String {
+    format!("acumulo\n{id}|{anterior}|{novo}")
+}
+
+/// Selo do acúmulo de ban (include 1.0.4): o ban do pedido é a soma do que restava
+/// (`anterior`) com a punição nova (`novo`). `None` quando não houve acúmulo ou os números
+/// não fecham com o `tempo` do pedido: nesse caso o pedido vai sem os campos.
+pub fn selo_acumulo(
+    segredo: &str,
+    id: &str,
+    tipo: &str,
+    tempo: i64,
+    anterior: i64,
+    novo: i64,
+) -> Option<String> {
+    (tipo == "ban" && anterior > 0 && novo > 0 && anterior.checked_add(novo) == Some(tempo))
+        .then(|| hmac_hex(segredo, &canonico_acumulo(id, anterior, novo)))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

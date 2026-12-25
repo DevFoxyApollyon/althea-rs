@@ -12,7 +12,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use althea_cifra::ChaveMestra;
-use althea_gm_protocolo::{PedidoSelado, Requisicao, assinatura_confere, selo_link, selo_pedido};
+use althea_gm_protocolo::{
+    PedidoSelado, Requisicao, assinatura_confere, selo_acumulo, selo_link, selo_pedido,
+};
 use althea_mongo::{
     Alerta, Auditoria, Conexao, Contato, Ponte, Registro,
     bson::{Bson, Document, doc, oid::ObjectId},
@@ -465,6 +467,13 @@ struct PedidoJson {
     link: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     selo_link: Option<String>,
+    /// Acúmulo (include 1.0.4, fora do selo do pedido): dias que restavam e dias novos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tempo_anterior: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tempo_novo: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selo_acumulo: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -534,7 +543,18 @@ async fn buscar(
                 .cloned()
                 .unwrap_or_default();
             let selo_link = selo_link(&a.segredo, &selado.id, &link);
+            let selo_acumulo = selo_acumulo(
+                &a.segredo,
+                &selado.id,
+                &p.tipo,
+                p.tempo,
+                p.tempo_anterior,
+                p.tempo_novo,
+            );
             PedidoJson {
+                tempo_anterior: selo_acumulo.as_ref().map(|_| p.tempo_anterior),
+                tempo_novo: selo_acumulo.as_ref().map(|_| p.tempo_novo),
+                selo_acumulo,
                 selo: selo_pedido(&a.segredo, &selado),
                 link: selo_link.as_ref().map(|_| link),
                 selo_link,

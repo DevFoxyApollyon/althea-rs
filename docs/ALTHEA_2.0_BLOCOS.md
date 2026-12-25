@@ -42,11 +42,17 @@ O estado sai do histórico, sem campo gravado:
 - **UNBANNED_MANUALLY**: desban aplicado (`ADMIN_UNBAN`) ou `NAO_BANIDO` da gamemode.
 - **SUPERSEDED**: ban trocado pela troca técnica (`BOT_BAN_REPLACEMENT`) seguido do ban novo.
 
+### Mensagem no jogo (include 1.0.4, pasta `gamemode/`)
+- O pedido de ban com acúmulo leva `tempoAnterior`, `tempoNovo` e `seloAcumulo` (selo próprio,
+  fora do selo do pedido). A include 1.0.3 ignora os campos e continua funcionando.
+- A 1.0.4 confere o selo e entrega por `Althea_AcumuloDoPedido(anterior, novo)` dentro de
+  `Althea_Aplicar`. O ban aplicado é o `tempo` (total). Ao jogador a gamemode manda
+  `ALTHEA_MSG_ACUMULO` ("[ALTHEA] Nova penalidade adicionada ao banimento existente.") e
+  depois a mensagem de ban de sempre, com só os dias novos. O exemplo mostra em `Gm_Banir`.
+- **A 1.0.4 não foi compilada aqui** (não há `pawncc` nesta máquina). O vetor `acumulos` está
+  em `vetores_protocolo.json` e no `teste_cripto.pwn`.
+
 ### O que ficou de fora
-- **Mensagem para o jogador no jogo** ("[ALTHEA] Nova penalidade adicionada…" e mostrar só os
-  dias novos). Quem mostra a mensagem é a include da gamemode (Pawn), que não está neste
-  repositório. O protocolo gm/v1 é assinado com campos fixos, então mandar `tempoNovo` para a
-  gamemode exige mudar a include e o protocolo juntos.
 - **Desban por pagamento** não tem fluxo próprio no bot. Hoje é feito pelo `/desbanir`, que já
   encerra o ban para o acúmulo.
 - **Retenção de 30 dias.** Os pedidos hoje duram 90 dias (`retencao.rs`). Encurtar para 30

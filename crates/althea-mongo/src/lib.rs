@@ -81,6 +81,10 @@ pub struct PedidoEntregue {
     pub aprovado_por: String,
     pub emitido_em: i64,
     pub teste: bool,
+    /// Ban que somou com o anterior (troca): dias que restavam e dias da punição nova.
+    /// Zero quando não houve acúmulo.
+    pub tempo_anterior: i64,
+    pub tempo_novo: i64,
 }
 
 /// Resumo do pedido para a auditoria e o evento.
