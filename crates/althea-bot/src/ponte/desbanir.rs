@@ -328,6 +328,7 @@ pub async fn desbanir(
                 "avisos": if tira_avisos { numero(&a.alvo, "avisos").min(limites.max_avisos) } else { 0 },
                 "somar": false, "motivo": motivo_desban(), "aprovadoPor": nome_para_gamemode(&staff.nome),
                 "teste": limites.modo_teste, "confirmadoPor": [confirmado.clone()], "status": "aprovado",
+                "origem": super::troca::ORIGEM_ADM,
                 "criadoEm": DateTime::from_millis(agora + i as i64),
             })
         })
@@ -582,7 +583,7 @@ async fn pedido_avulso(
         "tipo": tipo, "conta": conta, "tempo": 0, "avisos": avisos, "somar": false, "motivo": motivo,
         "aprovadoPor": nome_para_gamemode(&staff.nome), "teste": teste,
         "confirmadoPor": [{ "id": &staff.id, "nome": cortar(&staff.nome, 64), "em": agora }],
-        "status": "aprovado", "criadoEm": agora,
+        "status": "aprovado", "criadoEm": agora, "origem": super::troca::ORIGEM_ADM,
     });
     dados
         .banco

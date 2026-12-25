@@ -480,6 +480,9 @@ fn bloco_do_alvo(
             "🔁 Conta já tinha ban do bot: desbanida e banida de novo com o total e o motivo novo."
                 .into()
         });
+        if let Some(l) = linha_dos_tempos(p) {
+            linhas.push(l);
+        }
         if !txt(p, "motivoAnterior").is_empty() {
             linhas.push(format!(
                 "↪️ Motivo antes: {} → agora: {}",
@@ -782,6 +785,18 @@ pub fn montar_mensagem_gm(
     json!({ "embeds": [embed], "components": linhas })
 }
 
+/// Ban que somou com o anterior: a punição nova, o que restava e o total que foi para o jogo.
+pub fn linha_dos_tempos(p: &Value) -> Option<String> {
+    let anterior = num(p, "tempoAnterior");
+    let novo = num(p, "tempoNovo");
+    let total = num(p, "tempo");
+    (anterior > 0 && novo > 0 && total > 0).then(|| {
+        format!(
+            "⏱️ Punição nova: {novo} dia(s) · restavam {anterior} · total no jogo: {total} dia(s)"
+        )
+    })
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -841,5 +856,16 @@ mod testes {
         assert!(motivo_gm_valido("saav [DC]"));
         assert!(!motivo_gm_valido("/saav [DC]"));
         assert!(!motivo_gm_valido("saav"));
+    }
+
+    /// B: no Discord a punição nova aparece separada do total que foi para o jogo.
+    #[test]
+    fn tempos_separados_no_embed() {
+        let p = serde_json::json!({ "tempo": 5, "tempoAnterior": 2, "tempoNovo": 3 });
+        assert_eq!(
+            linha_dos_tempos(&p).as_deref(),
+            Some("⏱️ Punição nova: 3 dia(s) · restavam 2 · total no jogo: 5 dia(s)")
+        );
+        assert_eq!(linha_dos_tempos(&serde_json::json!({ "tempo": 3 })), None);
     }
 }

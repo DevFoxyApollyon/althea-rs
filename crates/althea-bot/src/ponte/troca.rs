@@ -18,6 +18,10 @@ pub const DIA_MS: i64 = 24 * 60 * 60 * 1000;
 pub const MOTIVO_DESBAN: &str = "Troca de motivo do ban";
 /// Desban sem resposta por mais disto: o ban sai do jeito antigo.
 pub const ESPERA_MAXIMA_MS: i64 = 15 * 60 * 1000;
+/// Origem do desban (campo `origem` do pedido). O que o bot faz para trocar um ban não é
+/// um desban de verdade; o do `/desbanir` (e do site) é.
+pub const ORIGEM_TROCA: &str = "BOT_BAN_REPLACEMENT";
+pub const ORIGEM_ADM: &str = "ADMIN_UNBAN";
 const FINAIS: [&str; 5] = ["aplicada", "simulada", "recusada", "erro", "cancelado"];
 
 /// Partes de um motivo, sem a marca [DC]: "KOS + CL [DC]" vira ["KOS", "CL"].
@@ -144,8 +148,14 @@ pub async fn ban_ativo_do_bot(
     };
     let eventos: Vec<Document> = col
         .find(doc! {
-            "guildId": guild_id, "conta": althea_mongo::numero(conta), "status": "aplicada",
-            "tipo": { "$in": ["ban", "desbanir"] }, "teste": { "$ne": true }, "respondidoEm": { "$ne": null },
+            "guildId": guild_id, "conta": althea_mongo::numero(conta),
+            "teste": { "$ne": true }, "respondidoEm": { "$ne": null },
+            // A gamemode dizer que a conta não está banida também encerra o ban: um ADM
+            // desbaniu no jogo (ou o ban acabou lá). O tempo antigo não volta a somar.
+            "$or": [
+                { "status": "aplicada", "tipo": { "$in": ["ban", "desbanir"] } },
+                { "status": "recusada", "tipo": "desbanir", "codigo": "NAO_BANIDO" },
+            ],
         })
         .projection(doc! { "tipo": 1, "tempo": 1, "motivo": 1, "respondidoEm": 1 })
         .sort(doc! { "respondidoEm": 1 })
@@ -177,6 +187,7 @@ pub fn pedido_de_desban(ban: &Document, id: ObjectId) -> Document {
         "confirmadoPor": ban.get("confirmadoPor").cloned().unwrap_or(Bson::Array(vec![])),
         "status": "aprovado",
         "troca": true,
+        "origem": ORIGEM_TROCA,
         "criadoEm": DateTime::from_millis(criado - 1),
     }
 }
@@ -227,6 +238,17 @@ pub async fn preparar_trocas(
             },
         );
         ban.insert("somar", false);
+        // Os três tempos ficam separados: o que restava, o da punição nova e o total
+        // (`tempo`, o que vai para o jogo).
+        ban.insert(
+            "tempoAnterior",
+            if novo_permanente {
+                0
+            } else {
+                ativo.restante_dias
+            },
+        );
+        ban.insert("tempoNovo", tempo);
         ban.insert("motivo", juntar_motivos(&ativo.motivo, &motivo));
         ban.insert("motivoAnterior", ativo.motivo.clone());
         ban.insert("status", "aguardando");
@@ -334,7 +356,61 @@ pub async fn corrigir_ban_somado(
     Ok(ativo.restante_dias)
 }
 
-async fn liberar(banco: &Banco, filtro: Document, deu_certo: bool) -> u64 {
+/// Como terminou o desban que o ban esperava.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Desfecho {
+    /// Desbaniu: o ban sai com o total e o motivo juntado.
+    Desbaniu,
+    /// A conta já não estava banida no jogo (ADM desbaniu lá ou o ban acabou): o ban sai só
+    /// com o tempo e o motivo da punição nova.
+    NaoBanido,
+    /// Falhou ou não respondeu: o ban sai do jeito antigo (a gamemode soma).
+    Falhou,
+}
+
+/// O desfecho pelo status e código do pedido de desban.
+pub fn desfecho_do_desban(status: &str, codigo: &str) -> Desfecho {
+    match (status, codigo) {
+        ("aplicada" | "simulada", _) => Desfecho::Desbaniu,
+        ("recusada", "NAO_BANIDO") => Desfecho::NaoBanido,
+        _ => Desfecho::Falhou,
+    }
+}
+
+/// O que muda no ban que esperava, conforme o desfecho.
+pub fn mudanca_do_ban(ban: &Document, desfecho: Desfecho) -> Document {
+    if desfecho == Desfecho::Desbaniu {
+        return doc! { "status": "aprovado" };
+    }
+    if ban.get_bool("correcao").unwrap_or(false) {
+        let codigo = if desfecho == Desfecho::NaoBanido {
+            "NAO_BANIDO"
+        } else {
+            "DESBAN_FALHOU"
+        };
+        return doc! { "status": "cancelado", "codigo": codigo };
+    }
+    let falha = ban.get_document("seDesbanirFalhar").ok();
+    let tempo = falha
+        .and_then(|f| f.get("tempo"))
+        .filter(|b| !matches!(b, Bson::Null))
+        .cloned()
+        .unwrap_or_else(|| ban.get("tempo").cloned().unwrap_or(Bson::Int32(0)));
+    // Conta sem ban no jogo: não há o que somar.
+    let somar = desfecho == Desfecho::Falhou
+        && falha.and_then(|f| f.get_bool("somar").ok()).unwrap_or(true);
+    let motivo = falha
+        .and_then(|f| f.get_str("motivo").ok())
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| ban.get_str("motivo").unwrap_or_default())
+        .to_owned();
+    doc! {
+        "status": "aprovado", "tempo": tempo, "somar": somar, "troca": false, "motivo": motivo,
+        "motivoAnterior": "", "tempoAnterior": 0,
+    }
+}
+
+async fn liberar(banco: &Banco, filtro: Document, desfecho: Desfecho) -> u64 {
     let Some(col) = banco.secundaria("pontepedidosgm") else {
         return 0;
     };
@@ -346,25 +422,7 @@ async fn liberar(banco: &Banco, filtro: Document, deu_certo: bool) -> u64 {
     let esperando: Vec<Document> = cursor.try_collect().await.unwrap_or_default();
     let mut liberados = 0;
     for ban in esperando {
-        let set = if deu_certo {
-            doc! { "status": "aprovado" }
-        } else if ban.get_bool("correcao").unwrap_or(false) {
-            doc! { "status": "cancelado", "codigo": "DESBAN_FALHOU" }
-        } else {
-            let falha = ban.get_document("seDesbanirFalhar").ok();
-            let tempo = falha
-                .and_then(|f| f.get("tempo"))
-                .filter(|b| !matches!(b, Bson::Null))
-                .cloned()
-                .unwrap_or_else(|| ban.get("tempo").cloned().unwrap_or(Bson::Int32(0)));
-            let somar = falha.and_then(|f| f.get_bool("somar").ok()).unwrap_or(true);
-            let motivo = falha
-                .and_then(|f| f.get_str("motivo").ok())
-                .filter(|m| !m.is_empty())
-                .unwrap_or_else(|| ban.get_str("motivo").unwrap_or_default())
-                .to_owned();
-            doc! { "status": "aprovado", "tempo": tempo, "somar": somar, "troca": false, "motivo": motivo, "motivoAnterior": "" }
-        };
+        let set = mudanca_do_ban(&ban, desfecho);
         if let Ok(id) = ban.get_object_id("_id")
             && let Ok(r) = col
                 .update_one(
@@ -389,13 +447,11 @@ pub async fn liberar_depois_do_desban(banco: &Banco, desban: &Document) -> u64 {
     {
         return 0;
     }
-    let certo = status == "aplicada"
-        || status == "simulada"
-        || (status == "recusada" && desban.get_str("codigo").unwrap_or_default() == "NAO_BANIDO");
+    let desfecho = desfecho_do_desban(status, desban.get_str("codigo").unwrap_or_default());
     let Ok(id) = desban.get_object_id("_id") else {
         return 0;
     };
-    liberar(banco, doc! { "esperaPedidoId": id }, certo).await
+    liberar(banco, doc! { "esperaPedidoId": id }, desfecho).await
 }
 
 /// `liberarEsperasVencidas` (a cada 30 s): ban esperando um desban incerto, cancelado ou
@@ -437,7 +493,7 @@ pub async fn liberar_esperas_vencidas(banco: &Banco, agora: i64) -> u64 {
         if (desban.is_none() || status == "incerto" || velho)
             && let Ok(id) = ban.get_object_id("_id")
         {
-            liberados += liberar(banco, doc! { "_id": id }, false).await;
+            liberados += liberar(banco, doc! { "_id": id }, Desfecho::Falhou).await;
         }
     }
     liberados
@@ -529,6 +585,9 @@ mod testes {
         assert_eq!(saida[0].get_str("tipo").expect("t"), "desbanir");
         assert_eq!(saida[1].get_str("status").expect("s"), "aguardando");
         assert_eq!(numero(&saida[1], "tempo"), 2 + 5);
+        assert_eq!(numero(&saida[1], "tempoAnterior"), 2);
+        assert_eq!(numero(&saida[1], "tempoNovo"), 5);
+        assert_eq!(saida[0].get_str("origem").expect("o"), ORIGEM_TROCA);
         assert_eq!(saida[1].get_str("motivo").expect("m"), "RUSH + KOS [DC]");
         assert_eq!(saida[2].get_str("status").unwrap_or("aprovado"), "aprovado");
         col.insert_many(saida[..2].to_vec()).await.expect("insere");
@@ -545,5 +604,158 @@ mod testes {
         assert_eq!(numero(&liberado, "tempo"), 5);
         assert_eq!(liberado.get_str("motivo").expect("m"), "KOS [DC]");
         assert!(!liberado.get_bool("troca").expect("troca"));
+    }
+
+    // ---------- Bloco 1 do ALTHEA 2.0: acúmulo e fim do ban ----------
+
+    fn ev(tipo: &str, tempo: i64, em: i64, motivo: &str) -> Document {
+        doc! { "tipo": tipo, "tempo": tempo, "motivo": motivo, "respondidoEm": DateTime::from_millis(em) }
+    }
+
+    /// A e C: o restante real (não o original) soma com a punição nova.
+    #[test]
+    fn acumulo_usa_o_restante_real() {
+        let agora = 100 * DIA_MS;
+        // Rush de 5 dias há 3 dias: restam 2.
+        let ativo = ban_ativo_dos_eventos(&[ev("ban", 5, agora - 3 * DIA_MS, "RUSH [DC]")], agora)
+            .expect("ativo");
+        assert_eq!(ativo.restante_dias, 2);
+        assert_eq!(ativo.restante_dias + 3, 5);
+    }
+
+    /// D e E: desban do bot (pelo /desbanir, por pagamento, revisão...) encerra o ban: a
+    /// denúncia nova começa do zero.
+    #[test]
+    fn desban_adm_zera_o_acumulo() {
+        let agora = 100 * DIA_MS;
+        let eventos = [
+            ev("ban", 5, agora - 3 * DIA_MS, "RUSH [DC]"),
+            ev("desbanir", 0, agora - DIA_MS, "DESBANIMENTO [DC]"),
+        ];
+        assert_eq!(ban_ativo_dos_eventos(&eventos, agora), None);
+    }
+
+    /// G: ban que acabou sozinho não soma.
+    #[test]
+    fn expirado_nao_soma() {
+        let agora = 100 * DIA_MS;
+        assert_eq!(
+            ban_ativo_dos_eventos(&[ev("ban", 2, agora - 3 * DIA_MS, "RUSH [DC]")], agora),
+            None
+        );
+    }
+
+    /// H: permanente continua permanente e nem um desban antigo o traz de volta.
+    #[test]
+    fn permanente_preservado() {
+        let agora = 100 * DIA_MS;
+        let ativo = ban_ativo_dos_eventos(
+            &[
+                ev("ban", 3, agora - 5 * DIA_MS, "RUSH [DC]"),
+                ev("ban", 0, agora - DIA_MS, "HACK [DC]"),
+            ],
+            agora,
+        )
+        .expect("ativo");
+        assert!(ativo.permanente);
+    }
+
+    /// F, I e K: como o ban que esperava o desban técnico sai em cada desfecho.
+    #[test]
+    fn desfechos_do_desban_tecnico() {
+        assert_eq!(desfecho_do_desban("aplicada", ""), Desfecho::Desbaniu);
+        assert_eq!(desfecho_do_desban("simulada", ""), Desfecho::Desbaniu);
+        assert_eq!(
+            desfecho_do_desban("recusada", "NAO_BANIDO"),
+            Desfecho::NaoBanido
+        );
+        assert_eq!(desfecho_do_desban("recusada", "ERRO_X"), Desfecho::Falhou);
+        assert_eq!(desfecho_do_desban("incerto", ""), Desfecho::Falhou);
+
+        let ban = doc! {
+            "tipo": "ban", "tempo": 5, "tempoAnterior": 2, "tempoNovo": 3, "somar": false,
+            "motivo": "RUSH + SAAV [DC]", "motivoAnterior": "RUSH [DC]", "troca": true,
+            "seDesbanirFalhar": { "tempo": 3, "somar": true, "motivo": "SAAV [DC]" },
+        };
+        // I: desban técnico deu certo: vai o total com o motivo juntado.
+        assert_eq!(
+            mudanca_do_ban(&ban, Desfecho::Desbaniu),
+            doc! { "status": "aprovado" }
+        );
+        // F: um ADM já tinha desbanido no jogo: só a punição nova, sem somar nada.
+        let f = mudanca_do_ban(&ban, Desfecho::NaoBanido);
+        assert_eq!(numero(&f, "tempo"), 3);
+        assert!(!f.get_bool("somar").expect("somar"));
+        assert_eq!(f.get_str("motivo").expect("m"), "SAAV [DC]");
+        assert_eq!(numero(&f, "tempoAnterior"), 0);
+        // K: o desban falhou ou não respondeu: a gamemode soma, como antes.
+        let k = mudanca_do_ban(&ban, Desfecho::Falhou);
+        assert_eq!(numero(&k, "tempo"), 3);
+        assert!(k.get_bool("somar").expect("somar"));
+        // Correção de ban somado sem ban no jogo: não há o que corrigir.
+        let mut correcao = ban.clone();
+        correcao.insert("correcao", true);
+        assert_eq!(
+            mudanca_do_ban(&correcao, Desfecho::NaoBanido)
+                .get_str("codigo")
+                .expect("c"),
+            "NAO_BANIDO"
+        );
+    }
+
+    /// F no banco: a gamemode respondeu NAO_BANIDO ao desban técnico. O ban sai só com a
+    /// punição nova, e a próxima denúncia não acha mais o ban antigo.
+    #[tokio::test]
+    async fn desban_na_gamemode_encerra_o_ban() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let banco = Banco::conectar(
+            &uri.replace("/?", "/althea_troca2_p?"),
+            Some(&uri.replace("/?", "/althea_troca2_s?")),
+        )
+        .await
+        .expect("conecta");
+        let col = banco.secundaria("pontepedidosgm").expect("sec");
+        col.drop().await.ok();
+        let agora = DateTime::now().timestamp_millis();
+        col.insert_one(doc! {
+            "guildId": "g", "conta": 9, "status": "aplicada", "tipo": "ban", "teste": false, "tempo": 5,
+            "motivo": "RUSH [DC]", "respondidoEm": DateTime::from_millis(agora - 3 * DIA_MS),
+        })
+        .await
+        .expect("insere");
+        let novo = doc! { "_id": ObjectId::new(), "guildId": "g", "conta": 9, "tipo": "ban", "tempo": 3, "somar": true,
+        "motivo": "SAAV [DC]", "teste": false, "aprovadoPor": "x", "criadoEm": DateTime::from_millis(agora) };
+        let saida = preparar_trocas(&banco, vec![novo], 90, agora).await;
+        assert_eq!(saida.len(), 2);
+        assert_eq!(numero(&saida[1], "tempo"), 2 + 3);
+        col.insert_many(saida.clone()).await.expect("insere");
+        // A gamemode recusa o desban: a conta não está banida (ADM desbaniu no jogo).
+        let mut desban = saida[0].clone();
+        desban.insert("status", "recusada");
+        desban.insert("codigo", "NAO_BANIDO");
+        desban.insert("respondidoEm", DateTime::from_millis(agora + 1));
+        col.replace_one(
+            doc! { "_id": desban.get_object_id("_id").expect("id") },
+            desban.clone(),
+        )
+        .await
+        .expect("troca");
+        assert_eq!(liberar_depois_do_desban(&banco, &desban).await, 1);
+        let ban = col
+            .find_one(doc! { "_id": saida[1].get_object_id("_id").expect("id") })
+            .await
+            .expect("busca")
+            .expect("existe");
+        assert_eq!(numero(&ban, "tempo"), 3);
+        assert_eq!(ban.get_str("motivo").expect("m"), "SAAV [DC]");
+        // O ban antigo acabou para o bot: nada de tempo antigo na próxima denúncia.
+        assert_eq!(
+            ban_ativo_do_bot(&banco, "g", 9, agora + 2)
+                .await
+                .expect("busca"),
+            None
+        );
     }
 }

@@ -857,7 +857,7 @@ async fn enviar(
         Err(_) => vec![],
     };
     let contas: Vec<i64> = montados.iter().map(|p| p.conta).collect();
-    let repetidas = contas_ja_inexistentes(&recusadas, &contas);
+    let repetidas = contas_presentes(&recusadas, &contas);
     if !repetidas.is_empty() {
         let lista = repetidas
             .iter()
@@ -877,6 +877,34 @@ async fn enviar(
                 "existem"
             }
         ));
+    }
+    // Ban do bot de outra denúncia ainda a caminho do jogo na mesma conta: as duas trocas
+    // leriam o mesmo ban antigo e a segunda apagaria o tempo da primeira.
+    if !limites.modo_teste {
+        let contas_ban: Vec<Bson> = montados
+            .iter()
+            .filter(|p| p.tipo == "ban" && p.conta > 0)
+            .map(|p| althea_mongo::numero(p.conta))
+            .collect();
+        if !contas_ban.is_empty() {
+            let pendentes: Vec<Document> = match pedidos_col
+                .find(doc! {
+                    "guildId": &guild, "conta": { "$in": contas_ban }, "punicaoId": { "$ne": pid },
+                    "tipo": { "$in": ["ban", "desbanir"] }, "teste": { "$ne": true },
+                    "status": { "$nin": STATUS_FINAIS.to_vec() },
+                })
+                .projection(doc! { "conta": 1 })
+                .await
+            {
+                Ok(c) => c.try_collect().await.unwrap_or_default(),
+                Err(_) => vec![],
+            };
+            if let Some(conta) = contas_presentes(&pendentes, &contas).first() {
+                return Err(format!(
+                    "A conta {conta} tem outro ban do bot ainda a caminho do jogo. Espere ele ser aplicado e envie de novo, para o tempo somar certo."
+                ));
+            }
+        }
     }
     let tomada = col
         .find_one_and_update(
@@ -984,14 +1012,12 @@ async fn enviar(
     })
 }
 
-/// Contas a enviar que a gamemode já recusou com `CONTA_INEXISTENTE` nesta punição (sem
-/// repetir, na ordem do envio).
-fn contas_ja_inexistentes(recusadas: &[Document], contas: &[i64]) -> Vec<i64> {
+/// Contas a enviar que aparecem em `docs` (sem repetir, na ordem do envio): as que a
+/// gamemode já recusou com `CONTA_INEXISTENTE`, ou as com ban do bot a caminho.
+fn contas_presentes(docs: &[Document], contas: &[i64]) -> Vec<i64> {
     let mut saida = Vec::new();
     for &conta in contas {
-        if conta > 0
-            && !saida.contains(&conta)
-            && recusadas.iter().any(|p| numero(p, "conta") == conta)
+        if conta > 0 && !saida.contains(&conta) && docs.iter().any(|p| numero(p, "conta") == conta)
         {
             saida.push(conta);
         }
@@ -1051,7 +1077,7 @@ pub fn pedido_com_padroes(mut d: Document) -> Document {
         "mensagemIncertoRelatorio": { "canalId": "", "msgId": "" },
         "resolvidoPor": { "id": "", "nome": "", "em": Bson::Null }, "troca": false, "esperaPedidoId": Bson::Null,
         "seDesbanirFalhar": { "tempo": Bson::Null, "somar": Bson::Null, "motivo": "" }, "motivoAnterior": "",
-        "correcao": false, "corrigidoEm": Bson::Null, "criadoEm": DateTime::now(), "__v": 0,
+        "correcao": false, "corrigidoEm": Bson::Null, "origem": "", "criadoEm": DateTime::now(), "__v": 0,
     };
     if !d.contains_key("_id") {
         d.insert("_id", ObjectId::new());
@@ -1955,11 +1981,11 @@ mod testes {
         ];
         // Mesmas contas: travadas, sem repetir.
         assert_eq!(
-            contas_ja_inexistentes(&recusadas, &[22_648_256, 22_647_344, 22_648_256]),
+            contas_presentes(&recusadas, &[22_648_256, 22_647_344, 22_648_256]),
             vec![22_648_256, 22_647_344]
         );
         // ID corrigido no Editar: passa.
-        assert!(contas_ja_inexistentes(&recusadas, &[2_264_825, 0]).is_empty());
+        assert!(contas_presentes(&recusadas, &[2_264_825, 0]).is_empty());
     }
 
     #[test]
@@ -1979,5 +2005,13 @@ mod testes {
             linha_aguardando(&format!("x\n{AGUARDANDO_ANTIGO}")),
             Some(AGUARDANDO_ANTIGO)
         );
+    }
+
+    /// J: ban de outra denúncia ainda a caminho na mesma conta trava o envio.
+    #[test]
+    fn ban_a_caminho_trava_outro() {
+        let pendentes = [doc! { "conta": 7_i64 }];
+        assert_eq!(contas_presentes(&pendentes, &[8, 7, 7]), vec![7]);
+        assert!(contas_presentes(&pendentes, &[8]).is_empty());
     }
 }
