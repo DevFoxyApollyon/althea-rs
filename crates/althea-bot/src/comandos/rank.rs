@@ -271,7 +271,7 @@ pub(crate) async fn carregar(
             por_staff.insert(id.to_owned(), q);
         }
     }
-    let qualidade = (avaliacoes > 0).then(|| Qualidade {
+    let qualidade = (avaliacoes > 0).then_some(Qualidade {
         media: soma / avaliacoes as f64,
         avaliacoes,
     });
