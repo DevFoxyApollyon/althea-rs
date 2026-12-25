@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 const dados = (nome) => JSON.parse(readFileSync(new URL(`./dados/${nome}.json`, import.meta.url), 'utf8'));
 
 // Responde a API como o bot de teste respondeu. `logado: false` é a visita sem sessão.
-async function simularApi(page, { logado = true } = {}) {
+async function simularApi(page, { logado = true, avisos = false } = {}) {
   await page.route('**/api/**', (rota) => {
     const url = new URL(rota.request().url());
     const caminho = url.pathname.replace(/^\/api\//, '');
@@ -13,7 +13,7 @@ async function simularApi(page, { logado = true } = {}) {
     if (caminho === 'site') return json(dados('site'));
     if (caminho === 'eu') return logado ? json(dados('eu')) : json({ erro: 'Entre com o Discord.' }, 401);
     if (caminho === 'denuncias') return json(dados(`denuncias_${url.searchParams.get('escopo') === 'fila' ? 'fila' : 'minhas'}`));
-    if (caminho === 'avisos') return json(dados('avisos'));
+    if (caminho === 'avisos') return json(dados(avisos ? 'avisos_com' : 'avisos'));
     if (caminho === 'chat/novas') return json(dados('chat_novas'));
     if (caminho === 'teste/pendentes') return json(dados('teste_pendentes'));
     if (caminho === 'ranking') return json(dados('ranking'));
@@ -22,6 +22,8 @@ async function simularApi(page, { logado = true } = {}) {
     if (caminho === 'sessoes') return json(dados('sessoes'));
     if (caminho === 'numeros') return json(dados('numeros'));
     if (caminho === 'ao-vivo') return json(dados('ao_vivo'));
+    if (caminho === 'config-site') return json(dados('config_site'));
+    if (caminho === 'motivos-ponte') return json(dados('motivos'));
     if (caminho === 'eventos') return rota.fulfill({ status: 204 });
     return json({});
   });
@@ -103,11 +105,15 @@ const ROTAS_IGUAIS = [
   ['#/', null, 'Anti-RP em abordagem policial'], ['#/home', null, 'Servidor de teste'], ['#/ranking', null, 'Denúncias hoje'],
   ['#/identificar', null, 'Sou eu'], ['#/sessoes', null, 'Chrome no Windows'],
   ['#/sugestoes', 'jogador', 'Vamos ver isso.'], ['#/sugestoes', 'admin', 'Outro Jogador'],
-  ['#/ao-vivo', null, 'Fulano 1039'], ['#/numeros', 'admin', 'Horários de pico']
+  ['#/ao-vivo', null, 'Fulano 1039'], ['#/numeros', 'admin', 'Horários de pico'],
+  ['#/avisos', 'admin', 'Novo sistema de denúncias no ar.'], ['#/config', 'admin', 'Adicionar categoria'],
+  ['#/motivos', null, 'Mute 120 min'],
+  // Faixa de avisos no topo de uma tela nativa (vem de faixasDoTopo).
+  ['#/ranking', null, 'Manutenção hoje às 23h.']
 ];
 
-async function estrutura(page, base, rota, logado = true) {
-  await simularApi(page, { logado });
+async function estrutura(page, base, rota, logado = true, avisos = false) {
+  await simularApi(page, { logado, avisos });
   await page.goto(`${base}${rota}`);
   await page.locator(logado ? '.aplicativo .principal' : 'main.entrada').waitFor();
   await page.waitForLoadState('networkidle');
@@ -139,7 +145,7 @@ test.describe('site novo igual ao antigo', () => {
     expect(await estrutura(novo, '/novo/', '', false)).toEqual(await estrutura(antigo, '/', '', false));
   });
   for (const [rota, area, texto] of ROTAS_IGUAIS) {
-    test(`${rota}${area ? ` (${area})` : ''}`, async ({ browser }) => {
+    test(`${rota}${area ? ` (${area})` : ''}: ${texto}`, async ({ browser }) => {
       const antigo = await browser.newPage();
       const novo = await browser.newPage();
       for (const p of [antigo, novo]) {
@@ -148,8 +154,44 @@ test.describe('site novo igual ao antigo', () => {
           if (a) localStorage.setItem('althea-area', a);
         }, area || null);
       }
-      expect(await estrutura(novo, '/novo/', rota)).toEqual(await estrutura(antigo, '/', rota));
+      const comAvisos = texto.startsWith('Manutenção') || rota === '#/avisos';
+      expect(await estrutura(novo, '/novo/', rota, true, comAvisos)).toEqual(await estrutura(antigo, '/', rota, true, comAvisos));
       await expect(novo.locator('.principal').getByText(texto, { exact: false }).first()).toBeVisible();
     });
   }
+});
+
+test.describe('interações no site novo', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('althea-cookies', '1'));
+    await simularApi(page);
+  });
+  test('motivos: mudar o tempo só regrupa ao sair do campo e liga "Salvar"', async ({ page }) => {
+    await page.goto('/novo/#/motivos');
+    const saav = page.locator('.motivo-grupo.ban .motivo-item').first();
+    await expect(saav.locator('.motivo-nome')).toHaveValue('SAAV');
+    await expect(page.getByRole('button', { name: 'Salvar motivos' })).toBeDisabled();
+    await saav.locator('input[data-campo="tempo"]').fill('0');
+    await expect(saav.locator('.motivo-resumo')).toHaveText('Banimento de 3 dia(s) + 1 aviso(s)');
+    await saav.locator('input[data-campo="tempo"]').blur();
+    await expect(page.locator('.motivo-grupo.permanente .motivo-item')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Salvar motivos' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Descartar' }).click();
+    await expect(page.locator('.motivo-grupo.permanente .motivo-item')).toHaveCount(1);
+  });
+  test('motivos: adicionar foca o nome do motivo novo', async ({ page }) => {
+    await page.goto('/novo/#/motivos');
+    await page.getByRole('button', { name: '+ Adicionar motivo' }).click();
+    // O novo entra no grupo Banimento (não é o último da página): acha pelo índice na tabela.
+    await expect(page.locator('.motivo-item[data-indice="4"] .motivo-nome')).toBeFocused();
+  });
+  test('configurações: adicionar e remover categoria', async ({ page }) => {
+    await page.goto('/novo/#/config');
+    await expect(page.locator('.config-categoria')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Adicionar categoria' }).click();
+    await expect(page.locator('.config-categoria')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Remover a categoria RDM' }).click();
+    await expect(page.locator('.config-categoria')).toHaveCount(2);
+    await expect(page.locator('.config-categoria input').first()).toHaveValue('Anti-RP');
+  });
 });

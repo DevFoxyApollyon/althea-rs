@@ -8,8 +8,8 @@ import { lerPreferencia, salvarPreferencia } from './tema.js';
 import { api, avisar, el, enviarJson, formatarData, icone } from './util.js';
 
 const CHAVE_FECHADOS = 'althea-avisos-fechados';
-const TIPOS = { info: 'Informação', atencao: 'Atenção', urgente: 'Urgente' };
-const DURACOES = [[0, 'Até eu remover'], [1, '1 hora'], [6, '6 horas'], [24, '1 dia'], [72, '3 dias'], [168, '7 dias']];
+export const TIPOS = { info: 'Informação', atencao: 'Atenção', urgente: 'Urgente' };
+export const DURACOES = [[0, 'Até eu remover'], [1, '1 hora'], [6, '6 horas'], [24, '1 dia'], [72, '3 dias'], [168, '7 dias']];
 
 function fechados() {
   try { return JSON.parse(lerPreferencia(CHAVE_FECHADOS) || '[]') || []; } catch { return []; }
@@ -47,7 +47,7 @@ export function faixaDeAvisos() {
 }
 
 // ---------------------------------------------------------------- tela do responsável
-async function publicar(formulario) {
+export async function publicar(formulario) {
   const dados = Object.fromEntries(new FormData(formulario));
   await executar(formulario.querySelector('button[type="submit"]'), async () => {
     const resposta = await enviarJson('/api/avisos', { guildId: estado.guildId, texto: dados.texto, tipo: dados.tipo, horas: Number(dados.horas) });
@@ -58,7 +58,7 @@ async function publicar(formulario) {
   });
 }
 
-async function remover(botao, id) {
+export async function remover(botao, id) {
   await executar(botao, async () => {
     await api(`/api/avisos/${encodeURIComponent(id)}?${new URLSearchParams({ guildId: estado.guildId })}`, { method: 'DELETE' });
     await carregarAvisos();

@@ -32,7 +32,7 @@ async function aplicarResposta(resultado) {
   desenhar();
 }
 
-async function salvar(botao) {
+export async function salvar(botao) {
   const edicao = estado.configSite;
   await executar(botao, async () => {
     await aplicarResposta(await enviarJson('/api/config-site', {
@@ -44,7 +44,7 @@ async function salvar(botao) {
   });
 }
 
-async function restaurar(botao) {
+export async function restaurar(botao) {
   const confirmado = await confirmar({
     titulo: 'Restaurar o padrão?',
     texto: 'As categorias deste servidor voltam aos valores originais do site. O que você editou aqui é apagado.',

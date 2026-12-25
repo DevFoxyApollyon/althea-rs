@@ -27,7 +27,7 @@ function aplicar(dados) {
   estado.motivosPonte = { propria: dados.propria, podeApagar: dados.podeApagar === true, podeEditar: dados.podeEditar === true, edicao, salvo: JSON.stringify(edicao) };
 }
 
-function descrever(m) {
+export function descrever(m) {
   if (m.cmd === 'registro') return `${m.texto || 'Neutro'} · só visual, não vai para o jogo`;
   const tempo = Number(m.tempo) || 0;
   const avisos = Number(m.avisos) || 0;
@@ -35,7 +35,7 @@ function descrever(m) {
   return avisos > 0 ? `${base} + ${avisos} aviso(s)` : base;
 }
 
-const paraEnvio = (edicao) => edicao
+export const paraEnvio = (edicao) => edicao
   .filter(m => m.nome.trim())
   .map(m => ({
     nome: m.nome.trim(),
@@ -46,7 +46,7 @@ const paraEnvio = (edicao) => edicao
     ...(m.cmd === 'registro' ? { texto: String(m.texto || '').trim() } : {})
   }));
 
-async function salvar(botao, tabela, mensagemConfirmacao) {
+export async function salvar(botao, tabela, mensagemConfirmacao) {
   const confirmado = await confirmar({ titulo: 'Salvar os motivos?', texto: mensagemConfirmacao, rotulo: 'Salvar' });
   if (!confirmado) return;
   await executar(botao, async () => {
@@ -59,13 +59,13 @@ async function salvar(botao, tabela, mensagemConfirmacao) {
 
 // A tela mostra os motivos em grupos, nesta ordem. Só muda a exibição: a tabela salva
 // continua na ordem em que foi criada.
-const GRUPOS = [
+export const GRUPOS = [
   { chave: 'cadeia', titulo: 'Cadeia', explica: 'tempo em minutos' },
   { chave: 'ban', titulo: 'Banimento', explica: 'tempo em dias' },
   { chave: 'permanente', titulo: 'Banimento permanente', explica: 'dias = 0, vira /blackban' },
   { chave: 'neutro', titulo: 'Neutro', explica: 'só visual, não vai para o jogo' }
 ];
-function grupoDoMotivo(m) {
+export function grupoDoMotivo(m) {
   if (m.cmd === 'cadeia') return 'cadeia';
   if (m.cmd === 'registro') return 'neutro';
   return (Number(m.tempo) || 0) === 0 ? 'permanente' : 'ban';
@@ -151,7 +151,7 @@ export function telaMotivosPonte() {
 }
 
 // Motivo novo no fim da lista: rola até ele e já deixa o nome para digitar.
-function adicionarMotivo(edicao) {
+export function adicionarMotivo(edicao) {
   edicao.push({ nome: '', sinonimos: '', cmd: 'ban', tempo: 1, avisos: 1 });
   desenhar();
   const novo = document.querySelector(`.motivo-item[data-indice="${edicao.length - 1}"]`);
