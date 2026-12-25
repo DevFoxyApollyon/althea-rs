@@ -47,14 +47,14 @@
 new MySQL:g_SQL; // A gamemode de vocês já tem a conexão: use a mesma.
 
 // Nomes gravados na tabela de controle.
-static const EX_TIPOS[_:ALTHEA_TIPO][] = { "?", "ban", "cadeia", "desbanir", "soltar" };
+static const EX_TIPOS[_:ALTHEA_TIPO][] = { "?", "ban", "cadeia", "desbanir", "soltar", "consultar" };
 static const EX_RESULTADOS[_:ALTHEA_RES][] = {
 	"OK", "AGUARDAR", "DUPLICADO", "CONTA_INEXISTENTE", "CONTA_PROTEGIDA",
 	"JA_BANIDO", "NAO_BANIDO", "NAO_PRESO", "RECUSADO", "ERRO"
 };
 
 // Funções da gamemode usadas abaixo (definidas no fim do arquivo).
-forward ALTHEA_RES:Gm_Banir(conta, dias, bool:somar, const motivo[]);
+forward ALTHEA_RES:Gm_Banir(conta, dias, bool:somar, const motivo[], diasMostrar, bool:acumulou);
 forward ALTHEA_RES:Gm_Prender(conta, minutos, const motivo[]);
 forward ALTHEA_RES:Gm_Desbanir(conta);
 forward ALTHEA_RES:Gm_Soltar(conta);

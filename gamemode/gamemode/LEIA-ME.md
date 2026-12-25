@@ -30,7 +30,7 @@ Ela devolve `ALTHEA_OK`, um motivo de recusa (`ALTHEA_CONTA_PROTEGIDA`, `ALTHEA_
 4. As credenciais ficam em `scriptfiles/althea_credenciais.txt`, fora do git.
 5. Para pausar tudo na hora, use `rcon althea pausar`.
 
-A 1.0.2 foi testada com o `pawncc` 3.10.10 (sem nenhum aviso, com `-E`), o pawn-requests (`requests.inc` do repositório oficial) e o MySQL R41-4. **A 1.0.3 e a 1.0.4 ainda não foram compiladas:** compile com `-E` e rode no servidor de teste antes de levar para os servidores. O `teste/vetores_protocolo.json` tem os vetores `links` (selo do link) e `acumulos` (selo do acúmulo) para conferir.
+A 1.0.2 foi testada com o `pawncc` 3.10.10 (sem nenhum aviso, com `-E`), o pawn-requests (`requests.inc` do repositório oficial) e o MySQL R41-4. **A 1.0.4 foi compilada** com o `pawncc` 3.10.11 do open.mp (sem nenhum aviso, com `-E`), o pawn-requests 0.11.1, o samp-stdlib 0.3.7-R2-2-1 e o MySQL R41-4: o exemplo inteiro e o `teste_cripto.pwn`, que passa 15 de 15 (inclui o selo do acúmulo). O CI do althea-rs compila e roda isso a cada mudança. Ainda falta rodar no servidor de teste, com a gamemode de vocês, antes de levar para os servidores. O `teste/vetores_protocolo.json` tem os vetores `links` (selo do link) e `acumulos` (selo do acúmulo).
 
 
 ## Versão 1.0.4

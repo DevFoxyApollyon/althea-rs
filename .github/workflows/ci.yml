@@ -91,3 +91,40 @@ jobs:
         with:
           name: telas-com-falha
           path: web/app/test-results
+
+  # Include da gamemode (gamemode/): compila o teste e o exemplo com -E (aviso vira erro) e
+  # roda o teste de SHA-256/HMAC no Pawn, com os mesmos vetores do bot. Versões fixas.
+  gamemode:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilador e includes
+        run: |
+          mkdir -p pawn/inc pawn/dl && cd pawn/dl
+          gh release download v3.10.11 -R openmultiplayer/compiler -p "pawnc-3.10.11-windows.zip"
+          unzip -q pawnc-3.10.11-windows.zip -d ..
+          gh api repos/pawn-lang/samp-stdlib/tarball/7b194986946f64e8c0a4d4223aafec704ffd6b88 > samp.tgz
+          gh api repos/pawn-lang/pawn-stdlib/tarball/e96507d9a6ddaae5bb0f3ec31479ba805aeff964 > pawn.tgz
+          mkdir samp pawnstd && tar -xzf samp.tgz -C samp --strip-components=1 && tar -xzf pawn.tgz -C pawnstd --strip-components=1
+          cp samp/*.inc pawnstd/*.inc ../inc/
+          for f in requests.inc http_methods.inc status_codes.inc pawn_requests_version.inc; do
+            gh api "repos/Southclaws/pawn-requests/contents/$f?ref=v0.11.1" --jq .content | base64 -d > ../inc/$f
+          done
+          gh release download R41-4 -R pBlueG/SA-MP-MySQL -p "mysql-R41-4-win32.zip"
+          unzip -q mysql-R41-4-win32.zip -d mysql && cp mysql/*/pawno/include/a_mysql.inc ../inc/
+      - name: Compilar
+        run: |
+          C="$PWD/pawn/pawnc-3.10.11-windows/bin/pawncc.exe"; I="$PWD/pawn/inc"; G="$PWD/gamemode/gamemode"
+          (cd "$G/teste" && "$C" teste_cripto.pwn -i"$I" -o"$GITHUB_WORKSPACE/pawn/teste_cripto.amx" -d3 -E -O1)
+          (cd "$G/exemplo" && "$C" exemplo_gamemode.pwn -i"$I" -i"$G" -i"$G/althea_ponte" -o"$GITHUB_WORKSPACE/pawn/exemplo.amx" -d3 -E -O1)
+      - name: Teste de SHA-256 e HMAC no Pawn
+        run: |
+          saida=$(pawn/pawnc-3.10.11-windows/bin/pawnruns.exe pawn/teste_cripto.amx)
+          echo "$saida"
+          echo "$saida" | grep -q -- "---- .* OK, 0 FALHOU"

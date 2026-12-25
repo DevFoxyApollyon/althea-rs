@@ -312,8 +312,8 @@ repasse pelo Node). Ele não é necessário para a troca.
 - **`/admin` com a conta do dono.** O teste automático cobre um usuário liberado, não o dono.
 
 **ALTHEA 2.0 (dez/2026), com o dono:**
-- Compilar e testar a include 1.0.4 (`gamemode/`, zip com `althea_gamemode_v1.0.4.zip`) no
-  servidor de teste e passar para as gamemodes: ela mostra a mensagem de acúmulo ao jogador.
+- Testar a include 1.0.4 (`gamemode/`, zip `althea_gamemode_v1.0.4.zip`; já compila no CI)
+  no servidor de teste e passar para as gamemodes: ela mostra a mensagem de acúmulo ao jogador.
 - Autorizar (ou não) a retenção de 30 dias nos pedidos.
 - Ligar `ALTHEA_REGISTRAR_COMANDOS=1` em uma subida para o `/owner` aparecer.
 

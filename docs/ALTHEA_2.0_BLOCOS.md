@@ -49,8 +49,9 @@ O estado sai do histórico, sem campo gravado:
   `Althea_Aplicar`. O ban aplicado é o `tempo` (total). Ao jogador a gamemode manda
   `ALTHEA_MSG_ACUMULO` ("[ALTHEA] Nova penalidade adicionada ao banimento existente.") e
   depois a mensagem de ban de sempre, com só os dias novos. O exemplo mostra em `Gm_Banir`.
-- **A 1.0.4 não foi compilada aqui** (não há `pawncc` nesta máquina). O vetor `acumulos` está
-  em `vetores_protocolo.json` e no `teste_cripto.pwn`.
+- **Compilada** com o `pawncc` 3.10.11 (open.mp), `-E`, sem avisos: exemplo inteiro e
+  `teste_cripto.pwn` (15 de 15, com o selo do acúmulo igual ao do Rust). O job `gamemode` do
+  CI repete isso a cada push. Falta rodar numa gamemode de verdade no servidor de teste.
 
 ### O que ficou de fora
 - **Desban por pagamento** não tem fluxo próprio no bot. Hoje é feito pelo `/desbanir`, que já
