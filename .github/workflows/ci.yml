@@ -108,7 +108,7 @@ jobs:
         run: |
           mkdir -p pawn/inc pawn/dl && cd pawn/dl
           gh release download v3.10.11 -R openmultiplayer/compiler -p "pawnc-3.10.11-windows.zip"
-          unzip -q pawnc-3.10.11-windows.zip -d ..
+          7z x -y -o.. pawnc-3.10.11-windows.zip > /dev/null
           gh api repos/pawn-lang/samp-stdlib/tarball/7b194986946f64e8c0a4d4223aafec704ffd6b88 > samp.tgz
           gh api repos/pawn-lang/pawn-stdlib/tarball/e96507d9a6ddaae5bb0f3ec31479ba805aeff964 > pawn.tgz
           mkdir samp pawnstd && tar -xzf samp.tgz -C samp --strip-components=1 && tar -xzf pawn.tgz -C pawnstd --strip-components=1
@@ -117,7 +117,7 @@ jobs:
             gh api "repos/Southclaws/pawn-requests/contents/$f?ref=v0.11.1" --jq .content | base64 -d > ../inc/$f
           done
           gh release download R41-4 -R pBlueG/SA-MP-MySQL -p "mysql-R41-4-win32.zip"
-          unzip -q mysql-R41-4-win32.zip -d mysql && cp mysql/*/pawno/include/a_mysql.inc ../inc/
+          7z x -y -omysql mysql-R41-4-win32.zip > /dev/null && cp mysql/*/pawno/include/a_mysql.inc ../inc/
       - name: Compilar
         run: |
           C="$PWD/pawn/pawnc-3.10.11-windows/bin/pawncc.exe"; I="$PWD/pawn/inc"; G="$PWD/gamemode/gamemode"
