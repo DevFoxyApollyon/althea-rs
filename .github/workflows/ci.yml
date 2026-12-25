@@ -73,6 +73,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/app/package-lock.json
+      - name: Testes do vigia (iniciar.js)
+        run: node --test scripts/iniciar.test.js
       - run: npm ci
         working-directory: web/app
       - run: npm run build

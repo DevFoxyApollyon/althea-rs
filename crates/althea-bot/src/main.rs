@@ -22,6 +22,7 @@ mod comandos;
 mod comandos_barra;
 mod config;
 mod dm;
+mod dono;
 mod espelhos;
 mod estado;
 mod formulario;
@@ -52,6 +53,7 @@ mod site;
 mod strikes;
 mod util;
 mod validacao;
+mod vigia;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -76,6 +78,7 @@ async fn main() -> ExitCode {
         }
     };
     registro_erros::iniciar_logs(api.formato_log);
+    vigia::iniciar();
     let bot = match ConfigBot::do_ambiente() {
         Ok(c) => c,
         Err(erro) => {

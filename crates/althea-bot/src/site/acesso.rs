@@ -39,6 +39,8 @@ pub struct Papeis {
     #[serde(rename = "podeDenunciarPC")]
     pub pode_denunciar_pc: bool,
     pub pode_denunciar_mobile: bool,
+    /// Acesso vindo do dono do bot (`OWNER_DISCORD_ID`), não dos cargos do servidor.
+    pub dono_global: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -68,6 +70,7 @@ pub fn papeis_do_membro(roles: &[serenity::RoleId], user: u64, config: &ConfigSe
         staff: responsavel || administrador,
         pode_denunciar_pc: tem(c.pc),
         pode_denunciar_mobile: tem(c.permitido),
+        dono_global: false,
     }
 }
 
@@ -117,6 +120,15 @@ pub async fn servidores_do_usuario(site: &Site, user: u64) -> Arc<Vec<Acesso>> {
     let mut lista = Vec::new();
     let mut guilds = site.cache.guilds();
     guilds.sort();
+    // O dono vê todos os servidores do bot, com todos os papéis, mesmo sem ser membro ou
+    // sem cargo neles. Onde não é membro, o site usa os dados do usuário dele.
+    let dono = crate::bloqueio::eh_dono(user);
+    let usuario_dono = if dono {
+        site.http.get_user(serenity::UserId::new(user)).await.ok()
+    } else {
+        None
+    };
+    let usuario_dono = &usuario_dono;
     let tarefas = guilds.into_iter().map(|g| async move {
         let config = site.dados.banco.config_do_servidor(g.get()).await.ok()??;
         let em_cache = site
@@ -125,13 +137,16 @@ pub async fn servidores_do_usuario(site: &Site, user: u64) -> Arc<Vec<Acesso>> {
             .and_then(|gu| gu.members.get(&serenity::UserId::new(user)).cloned());
         let membro = match em_cache {
             Some(m) => m,
-            None => site
-                .http
-                .get_member(g, serenity::UserId::new(user))
-                .await
-                .ok()?,
+            None => match site.http.get_member(g, serenity::UserId::new(user)).await {
+                Ok(m) => m,
+                Err(_) => membro_do_dono(usuario_dono.as_ref()?, g),
+            },
         };
-        let papeis = papeis_do_membro(&membro.roles, user, &config);
+        let papeis = if dono {
+            crate::dono::papeis_do_dono()
+        } else {
+            papeis_do_membro(&membro.roles, user, &config)
+        };
         Some(Acesso {
             guild_id: g.get(),
             membro,
@@ -149,6 +164,14 @@ pub async fn servidores_do_usuario(site: &Site, user: u64) -> Arc<Vec<Acesso>> {
     let lista = Arc::new(lista);
     tabela().insert(user, (Instant::now(), Arc::clone(&lista)));
     lista
+}
+
+/// O dono num servidor em que não é membro: sem cargos nem apelido.
+fn membro_do_dono(usuario: &serenity::User, guild: serenity::GuildId) -> serenity::Member {
+    let mut m = serenity::Member::default();
+    m.user = usuario.clone();
+    m.guild_id = guild;
+    m
 }
 
 /// `exigirEscritaLiberada`: no modo somente leitura só o responsável altera algo.

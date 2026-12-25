@@ -32,6 +32,7 @@ const PERMANENTES: &[&str] = &[
     "bloqueiosbot",
     "senhastaffs",
     "batimentobots",
+    "auditoriadono",
 ];
 
 /// O prazo fica no próprio modelo (`COLECOES_COM_REGRA_PROPRIA`).

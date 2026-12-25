@@ -5,6 +5,7 @@ pub mod denuncia_envio;
 pub mod denuncia_extras;
 pub mod finalizar;
 pub mod link;
+pub mod owner;
 pub mod painel;
 pub mod provastaff;
 pub mod rank;
@@ -30,5 +31,6 @@ pub fn todos() -> Vec<poise::Command<&'static Dados, Erro>> {
         crate::ponte::gestao::ponte_codigo(),
         painel::painel(),
         painel::painel_prefixo(),
+        owner::owner(),
     ]
 }

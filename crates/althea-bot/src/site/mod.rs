@@ -825,10 +825,49 @@ async fn guarda_da_api(State(site): State<SiteEstado>, req: Request, next: Next)
         metodo: req.method().as_str().to_owned(),
         caminho: req.uri().path().to_owned(),
     };
+    // Toda alteração feita pelo dono do bot vai para a auditoria (sem o corpo do pedido,
+    // que pode ter texto livre: fica o método, a rota, o servidor e o resultado).
+    let auditar = req
+        .extensions()
+        .get::<Usuario>()
+        .and_then(|u| u.id.parse::<u64>().ok())
+        .filter(|id| crate::bloqueio::eh_dono(*id))
+        .filter(|_| ["POST", "PUT", "PATCH", "DELETE"].contains(&pedido.metodo.as_str()))
+        .map(|id| (id, guild_da_query(req.uri().query())));
+    let (metodo, caminho) = (pedido.metodo.clone(), pedido.caminho.clone());
     let mut r = acesso::PEDIDO.scope(pedido, next.run(req)).await;
+    if let Some((dono, guild_id)) = auditar {
+        let resultado = r.status().as_u16().to_string();
+        let dados = site.dados;
+        tokio::spawn(async move {
+            crate::dono::auditar(
+                dados,
+                crate::dono::Registro {
+                    usuario: dono,
+                    origem: "site",
+                    operacao: metodo,
+                    recurso: caminho,
+                    guild_id,
+                    resultado,
+                    detalhes: althea_mongo::bson::doc! {},
+                },
+            )
+            .await;
+        });
+    }
     r.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     r
+}
+
+/// O `guildId` da query, se veio (só dígitos).
+fn guild_da_query(query: Option<&str>) -> Option<String> {
+    query?
+        .split('&')
+        .filter_map(|par| par.split_once('='))
+        .find(|(k, _)| *k == "guildId")
+        .map(|(_, v)| v.to_owned())
+        .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
 }
 
 async fn api_nao_encontrada() -> ErroHttp {
@@ -981,6 +1020,16 @@ pub fn app(site: SiteEstado, api: Router) -> Router {
 
 #[cfg(test)]
 mod testes {
+
+    /// Auditoria do dono: o servidor sai da query só se for um ID de verdade.
+    #[test]
+    fn guild_da_query_para_auditoria() {
+        assert_eq!(guild_da_query(Some("a=1&guildId=123")), Some("123".into()));
+        assert_eq!(guild_da_query(Some("guildId=12x")), None);
+        assert_eq!(guild_da_query(Some("guildId=")), None);
+        assert_eq!(guild_da_query(None), None);
+    }
+
     use super::*;
 
     #[test]

@@ -80,13 +80,22 @@ Proteções:
 - token CSRF;
 - só o dono muda algo.
 
+### Dono global (`/owner`)
+
+- O dono (`OWNER_DISCORD_ID`) vê e administra **todos os servidores** no site, sem cargo neles.
+- `/owner brps` lista os BRPs com o estado da ponte e da gamemode; `/owner site` mostra o
+  site, papéis, administradores globais e a auditoria.
+- Tudo que o dono altera fica na coleção `auditoriadono`.
+
 ### Ponte com a gamemode (SA-MP)
 
 - **API da gamemode:** a API `/ponte/gm/v1` (protocolo gm/v1 com HMAC e selos) é a mesma que a
   include usa hoje. A include não muda.
 - **Pedidos:** cada punição vira um pedido por jogador. A gamemode busca, aplica e responde.
 - **Incertos:** são consultados e reenviados sozinhos.
-- **Troca de motivo do ban:** desbane e bane de novo com os motivos juntos.
+- **Troca de motivo do ban:** desbane e bane de novo com o tempo que resta + o novo e os
+  motivos juntos. Se a gamemode diz que a conta já não está banida (ADM desbaniu no jogo), vai
+  só a punição nova. Detalhes em [`docs/ALTHEA_2.0_BLOCOS.md`](docs/ALTHEA_2.0_BLOCOS.md).
 - **Alertas:** avisos no Discord quando a gamemode tem problema (`ponte/alertas.rs`).
 
 ### Trabalho em segundo plano
@@ -163,7 +172,7 @@ Lidas do ambiente ou do `.env` (o ambiente vale mais). As mesmas do `.env` do No
 | `CLIENT_ID`, `CLIENT_SECRET` | para o site | Login pelo Discord |
 | `SESSION_SECRET` | para o site | Assina o cookie (32+ letras). Sem ele, o site não liga |
 | `SITE_URL` | para o site | Endereço público (`https://...`) |
-| `OWNER_DISCORD_ID` | recomendada | Dono do bot: `/admin`, códigos da ponte e bloqueios |
+| `OWNER_DISCORD_ID` | recomendada | Dono do bot: `/admin`, `/owner`, códigos da ponte, bloqueios e acesso a todos os servidores no site |
 | `GUILD_ID` | não | Servidor principal |
 | `SUPORTE_BOT_ID` | não | Acesso de suporte ao painel |
 | `BOT_ALVO_ID` | não | Bot(s) de registro, para sincronizar nicknames |
@@ -254,6 +263,10 @@ A troca segue [`docs/TROCA_SQUARECLOUD.md`](docs/TROCA_SQUARECLOUD.md):
 6. Conferir.
 7. Se der errado, voltar para o Node.
 
+**Recuperação:** o `iniciar.js` religa o binário quando ele cai (espera crescente, até 8 quedas
+em 15 minutos), e o binário sai sozinho se travar por 2 minutos. Queda do Discord ou do Mongo
+não reinicia: as conexões voltam sozinhas.
+
 > **Nunca** deixe o Node e o Rust ligados ao mesmo tempo com o mesmo token ou no mesmo banco. Os
 > dois responderiam a cada botão, e os dois disputariam os pedidos da gamemode.
 
@@ -297,6 +310,11 @@ repasse pelo Node). Ele não é necessário para a troca.
 - **Dados de produção e gamemode de verdade.** Tudo foi testado com bot e banco de teste e com
   testes automáticos.
 - **`/admin` com a conta do dono.** O teste automático cobre um usuário liberado, não o dono.
+
+**ALTHEA 2.0 (dez/2026), com o dono:**
+- Mudar a include da gamemode para a mensagem de acúmulo ao jogador.
+- Autorizar (ou não) a retenção de 30 dias nos pedidos.
+- Ligar `ALTHEA_REGISTRAR_COMANDOS=1` em uma subida para o `/owner` aparecer.
 
 **Para depois da troca:**
 - As crates planejadas: `althea-worker`, `althea-dominio`, `althea-db` (PostgreSQL),
