@@ -115,6 +115,35 @@ impl Envio {
     }
 }
 
+/// Baixa a cópia que acabou de subir e lê do começo ao fim: tamanho, compactação e todos os
+/// registros. Cópia que não abre conta como backup que falhou.
+async fn conferir(
+    secundario: &Database,
+    nome: &str,
+    tamanho: i64,
+    linhas: u64,
+) -> Result<(), String> {
+    let bruto = baixar(secundario, nome).await?;
+    if i64::try_from(bruto.len()).ok() != Some(tamanho) {
+        return Err(format!(
+            "a cópia tem {} bytes e deviam ser {tamanho}",
+            bruto.len()
+        ));
+    }
+    let mut lidas = 0;
+    for l in std::io::BufReader::new(flate2::read::GzDecoder::new(&bruto[..])).lines() {
+        let l = l.map_err(|e| format!("a cópia não abre: {e}"))?;
+        ler_linha(&l).ok_or("a cópia tem um registro ilegível")?;
+        lidas += 1;
+    }
+    if lidas != linhas {
+        return Err(format!(
+            "a cópia tem {lidas} registros e deviam ser {linhas}"
+        ));
+    }
+    Ok(())
+}
+
 async fn copiar(principal: &Database, secundario: &Database, nome: &str) -> Result<i64, String> {
     let (files, chunks) = colecoes(secundario);
     let mut envio = Envio {
@@ -123,6 +152,7 @@ async fn copiar(principal: &Database, secundario: &Database, nome: &str) -> Resu
         n: 0,
         total: 0,
     };
+    let mut linhas = 0u64;
     let resultado: Result<(), String> = async {
         let mut nomes: Vec<String> = principal
             .list_collection_names()
@@ -140,6 +170,7 @@ async fn copiar(principal: &Database, secundario: &Database, nome: &str) -> Resu
                 .await
                 .map_err(|e| e.to_string())?;
             while let Some(d) = cursor.try_next().await.map_err(|e| e.to_string())? {
+                linhas += 1;
                 gz.write_all(linha(c, d).as_bytes())
                     .map_err(|e| e.to_string())?;
                 envio
@@ -164,11 +195,12 @@ async fn copiar(principal: &Database, secundario: &Database, nome: &str) -> Resu
             })
             .await
             .map_err(|e| e.to_string())?;
-        Ok(())
+        conferir(secundario, nome, envio.total, linhas).await
     }
     .await;
     if let Err(erro) = resultado {
-        // Pedaços de um envio que não terminou não ficam para trás.
+        // Um envio que não terminou, ou que não abre, não fica para trás.
+        let _ = files.delete_one(doc! { "_id": envio.id }).await;
         let _ = chunks.delete_many(doc! { "files_id": envio.id }).await;
         return Err(erro);
     }
@@ -346,6 +378,15 @@ async fn baixar(secundario: &Database, nome: &str) -> Result<Vec<u8>, String> {
     Ok(tudo)
 }
 
+/// Chave repetida: o registro (ou outro com a mesma chave única) já está no banco.
+fn ja_existe(erro: &mongodb::error::Error) -> bool {
+    matches!(
+        &*erro.kind,
+        mongodb::error::ErrorKind::Write(mongodb::error::WriteFailure::WriteError(e))
+            if e.code == 11_000
+    )
+}
+
 /// `althea restaurar-backup [nome] [--confirmar]`. Sem nome, lista as cópias.
 /// Sem `--confirmar`, só mostra o que a cópia tem.
 pub async fn restaurar(
@@ -395,15 +436,12 @@ pub async fn restaurar(
         let item = contagem.entry(c.clone()).or_default();
         item.0 += 1;
         if let Some(db) = principal {
-            let id = d.get("_id").cloned().unwrap_or(Bson::Null);
-            let r = db
-                .collection::<Document>(&c)
-                .update_one(doc! { "_id": id }, doc! { "$setOnInsert": d })
-                .upsert(true)
-                .await
-                .map_err(|e| e.to_string())?;
-            if r.upserted_id.is_some() {
-                item.1 += 1;
+            // Inserção direta: o registro volta igual (com `$setOnInsert` a ordem dos campos
+            // mudava e um nome com ponto virava subdocumento). O que já existe não é tocado.
+            match db.collection::<Document>(&c).insert_one(d).await {
+                Ok(_) => item.1 += 1,
+                Err(e) if ja_existe(&e) => {}
+                Err(e) => return Err(e.to_string()),
             }
         }
     }
@@ -438,6 +476,121 @@ mod testes {
         let l = linha("denuncias", d.clone());
         assert!(l.starts_with(r#"{"c":"denuncias","d":{"_id":{"$oid":"65a000000000000000000001"},"n":{"$numberInt":"1"}"#));
         assert_eq!(ler_linha(&l), Some(("denuncias".to_owned(), d)));
+    }
+
+    /// Banco com tudo o que o BSON guarda e vários pedaços no GridFS: a cópia restaurada num
+    /// banco vazio volta igual, registro por registro e na mesma ordem de campos. Cópia
+    /// estragada é percebida.
+    #[tokio::test]
+    async fn restaura_o_banco_inteiro() {
+        let Ok(uri) = std::env::var("ALTHEA_MONGO_TESTE") else {
+            return;
+        };
+        let cliente = mongodb::Client::with_uri_str(&uri).await.expect("conecta");
+        let sufixo = ObjectId::new().to_hex();
+        let principal = cliente.database(&format!("bki_p_{sufixo}"));
+        let secundario = cliente.database(&format!("bki_s_{sufixo}"));
+        let destino = cliente.database(&format!("bki_d_{sufixo}"));
+        let tipos = doc! {
+            "_id": ObjectId::new(), "z": 1, "a": 2_i64, "duplo": 1.0, "texto": "ação 🚔 \n\"x\"",
+            "vazio": "", "nulo": Bson::Null, "sim": true, "data": DateTime::from_millis(-5),
+            "bytes": Binary { subtype: BinarySubtype::Generic, bytes: vec![0, 255, 7] },
+            "decimal": Bson::Decimal128("12.50".parse().expect("decimal")),
+            "regex": Bson::RegularExpression(althea_mongo::bson::Regex { pattern: "^a".into(), options: "i".into() }),
+            "hora": Bson::Timestamp(althea_mongo::bson::Timestamp { time: 9, increment: 2 }),
+            "lista": [1, "b", { "c": [Bson::Null, 3.5] }], "sub": { "z": 1, "a": {} },
+            "com.ponto": 1,
+        };
+        principal
+            .collection::<Document>("configs")
+            .insert_many([tipos, doc! { "_id": "texto como id" }, doc! { "_id": 7 }])
+            .await
+            .expect("insere");
+        // Texto que não compacta, para a cópia passar de um pedaço de 255 KB.
+        let muitas: Vec<Document> = (0..3000)
+            .map(|i| {
+                let ruido: String = (0..5).map(|_| uuid::Uuid::new_v4().to_string()).collect();
+                doc! { "_id": ObjectId::new(), "n": i, "ruido": ruido }
+            })
+            .collect();
+        principal
+            .collection::<Document>("denuncias")
+            .insert_many(muitas)
+            .await
+            .expect("insere");
+        let tudo = |db: Database| async move {
+            let mut saida: Vec<String> = Vec::new();
+            for c in ["configs", "denuncias"] {
+                let docs: Vec<Document> = db
+                    .collection::<Document>(c)
+                    .find(doc! {})
+                    .sort(doc! { "_id": 1 })
+                    .await
+                    .expect("lê")
+                    .try_collect()
+                    .await
+                    .expect("lê");
+                saida.extend(docs.into_iter().map(|d| linha(c, d)));
+            }
+            saida
+        };
+        let tamanho = copiar(&principal, &secundario, "inteiro")
+            .await
+            .expect("copia");
+        let (_, chunks) = colecoes(&secundario);
+        assert!(chunks.count_documents(doc! {}).await.expect("conta") > 1);
+        restaurar(Some(&destino), &secundario, Some("inteiro"))
+            .await
+            .expect("restaura");
+        let original = tudo(principal.clone()).await;
+        assert_eq!(original.len(), 3003);
+        assert!(
+            original == tudo(destino.clone()).await,
+            "a restauração mudou algum registro"
+        );
+
+        // Falta um pedaço, ou o conteúdo mudou: a conferência acusa.
+        assert!(
+            conferir(&secundario, "inteiro", tamanho, 3003)
+                .await
+                .is_ok()
+        );
+        assert!(
+            conferir(&secundario, "inteiro", tamanho, 3004)
+                .await
+                .is_err()
+        );
+        let pedaco = chunks
+            .find_one_and_delete(doc! { "n": 1 })
+            .await
+            .expect("tira")
+            .expect("tinha");
+        assert!(
+            conferir(&secundario, "inteiro", tamanho, 3003)
+                .await
+                .is_err()
+        );
+        let mut ruim = pedaco.clone();
+        let mut bytes = pedaco.get_binary_generic("data").expect("dados").clone();
+        for b in bytes.iter_mut().take(64) {
+            *b ^= 0x5A;
+        }
+        ruim.insert(
+            "data",
+            Binary {
+                subtype: BinarySubtype::Generic,
+                bytes,
+            },
+        );
+        chunks.insert_one(ruim).await.expect("põe");
+        assert!(
+            conferir(&secundario, "inteiro", tamanho, 3003)
+                .await
+                .is_err()
+        );
+        for db in [principal, secundario, destino] {
+            let _ = db.drop().await;
+        }
     }
 
     /// Faz uma cópia de um banco de teste e restaura num banco vazio.

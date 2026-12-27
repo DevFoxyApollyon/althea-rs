@@ -49,5 +49,8 @@ aes-gcm = "0.10"
 flate2 = "1.1"
 tracing-subscriber.workspace = true
 
+[dev-dependencies]
+althea-gm-protocolo = { version = "0.1.0", path = "../althea-gm-protocolo" }
+
 [lints]
 workspace = true

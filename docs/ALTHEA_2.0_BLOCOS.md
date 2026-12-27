@@ -53,12 +53,24 @@ O estado sai do histórico, sem campo gravado:
   `teste_cripto.pwn` (15 de 15, com o selo do acúmulo igual ao do Rust). O job `gamemode` do
   CI repete isso a cada push. Falta rodar numa gamemode de verdade no servidor de teste.
 
+### Consulta antes de somar (include 1.0.5)
+- Antes do desban técnico o bot pergunta à gamemode como a conta está e usa os dias e o motivo
+  do ban que está **no jogo**. Regras em `troca::decidir_pela_consulta` e na tabela de
+  `gamemode/doc/PONTE_GAMEMODE.md`.
+- A resposta só vale com `diasBan`. Uma `Althea_Consultar` que responde valores fixos, uma
+  gamemode sem a função ou uma include antiga seguem como antes.
+- Enquanto o desban está na fila ou com a gamemode, o ban espera. Antes ele saía sozinho em 15
+  minutos; com a gamemode fora do ar, o desban ia depois e o tempo antigo se perdia.
+
 ### O que ficou de fora
 - **Desban por pagamento** não tem fluxo próprio no bot. Hoje é feito pelo `/desbanir`, que já
   encerra o ban para o acúmulo.
-- **Retenção de 30 dias.** Os pedidos hoje duram 90 dias (`retencao.rs`). Encurtar para 30
-  apagaria pedidos de produção já no próximo início, e isso pede a autorização do dono. O ban
-  permanente não depende do histórico: a gamemode responde `JA_BANIDO`.
+
+### Retenção de 30 dias (autorizada pelo dono em 27/12/2026)
+- `pontepedidosgm` dura 30 dias (`retencao.rs`; antes 90). Ao ligar, os pedidos que já existem
+  passam a ter no máximo mais 30 dias: nada some no mesmo dia.
+- Ban com mais de 30 dias de duração: depois que o pedido some, o bot não lembra mais dele. A
+  punição nova vai com `somar`, e quem soma é a gamemode. Permanente: ela responde `JA_BANIDO`.
 
 ## 2. Dono global (`OWNER_DISCORD_ID`)
 
@@ -142,8 +154,9 @@ Cada documento tem `usuarioId`, `dono`, `origem` (`site` ou `discord`), `operaca
 | I substituição técnica | `troca::desfechos_do_desban_tecnico` |
 | J simultâneas | `punicao::ban_a_caminho_trava_outro` |
 | K falha da gamemode | `troca::desfechos_do_desban_tecnico` (desfecho Falhou) |
-| L, M TTL de 30 dias | **não feito**: precisa da autorização para mudar a retenção |
-| N, O histórico e permanentes | retenção atual (`retencao.rs`), sem mudança |
+| L, M TTL de 30 dias | `retencao::prazos_iguais_ao_node`, `retencao::prepara_o_banco_como_o_node` |
+| N, O histórico e permanentes | o histórico de pedidos dura 30 dias; permanente é protegido pela gamemode |
+| Caminho completo com gamemode simulada | `ponte::teste_gamemode` (7 testes, API de verdade, com Mongo) |
 | P, Q dono vê tudo | `dono::dono_tem_tudo_em_qualquer_servidor`, `owner::estado_de_cada_brp`, `owner::problemas_primeiro` |
 | R, S, T permissões | `dono::hierarquia`; `/owner` confere o ID no servidor |
 | U auditoria | `dono::registro_sem_segredo_e_com_quem`, `site::guild_da_query_para_auditoria` |

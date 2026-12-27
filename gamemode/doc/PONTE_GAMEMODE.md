@@ -139,7 +139,7 @@ Corpo (JSON, até 2 KB):
 | campo | regra |
 |---|---|
 | `id` | ObjectId, 24 hex minúsculos |
-| `tipo` | `ban` (dias; 0 = permanente), `cadeia` (minutos), `consultar` (só lê a conta; o resultado leva também `banido`, `preso` e `avisos`), `desbanir`, `soltar` (tira da cadeia com `/tirarprisao <conta>`); em `desbanir` e `soltar`, `avisos` diz quantos avisos tirar, um `/limparavisooff <conta> <motivo>` por aviso |
+| `tipo` | `ban` (dias; 0 = permanente), `cadeia` (minutos), `consultar` (só lê a conta; o resultado leva também `banido`, `preso` e `avisos` e, na include 1.0.5, `diasBan` e `motivoBan`), `desbanir`, `soltar` (tira da cadeia com `/tirarprisao <conta>`); em `desbanir` e `soltar`, `avisos` diz quantos avisos tirar, um `/limparavisooff <conta> <motivo>` por aviso |
 | `conta` | ID fixo da conta (1 a 999999999), ou 0 quando só há o nick |
 | `nick` | vazio, ou de 3 a 24 caracteres de `[A-Za-z0-9_[].$@=()]` |
 | `avisos` | de 0 ao máximo da guild. É o **total** de avisos da punição (a gamemode decide como dar) |
@@ -170,6 +170,16 @@ seloAcumulo = hex(HMAC-SHA256(segredo, "acumulo\n" + id + "|" + tempoAnterior + 
 ```
 
 Só vem em `ban` com `tempoAnterior > 0`, `tempoNovo > 0` e `tempoAnterior + tempoNovo == tempo`. Os três ficam **fora do selo do pedido**: a include 1.0.3 ignora e continua funcionando. A 1.0.4 confere (selo errado ou números que não fecham = acúmulo ignorado, o pedido segue) e entrega por `Althea_AcumuloDoPedido(&anterior, &novo)`, válido dentro de `Althea_Aplicar`. O ban aplicado é sempre o `tempo`; ao jogador a gamemode mostra `ALTHEA_MSG_ACUMULO` e depois a mensagem de ban de sempre com só os dias novos.
+
+**Consulta antes da troca (include 1.0.5).** Com uma gamemode 1.0.5 ou mais nova, a troca de um ban tem três pedidos em ordem: `consultar`, `desbanir` e `ban`. O resultado da consulta decide os outros dois:
+
+| resposta da consulta | o que o Althea faz |
+|---|---|
+| `banido: 1`, `diasBan` > 0 | refaz a conta com `diasBan` + dias novos e junta o `motivoBan` com o novo; desbane e bane |
+| `banido: 1`, `diasBan: 0` | ban permanente no jogo: não desbane; manda o ban novo e a gamemode responde `JA_BANIDO` |
+| `banido: 0`, `diasBan: 0` | não há ban: cancela o desban e manda só a punição nova |
+| total acima de `maxBanDias` | não desbane; manda o ban novo com `somar` |
+| sem `diasBan`, recusada ou sem resposta | segue como antes: desbane e bane com a conta do histórico do bot |
 
 Nenhum campo pode conter `|`, porque a validação do bot e a da gamemode impedem. **Selo inválido faz a gamemode pausar a integração inteira.** Isso só acontece se alguém adulterou o pedido ou se há um bug grave, então o Althea avisa o dono por DM e no canal de alertas.
 

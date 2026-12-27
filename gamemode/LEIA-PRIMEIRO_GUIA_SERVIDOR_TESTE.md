@@ -99,7 +99,7 @@ Regras:
 Compile e suba a gamemode. No console deve aparecer:
 
 ```
-[Althea] Integracao ligada (versao 1.0.4, conexao 65f0a1b2..., modo teste LIGADO).
+[Althea] Integracao ligada (versao 1.0.5, conexao 65f0a1b2..., modo teste LIGADO).
 ```
 
 Rode `rcon althea status` e confira `ligada=1 pausada=0 teste=1`. Do lado do JV, o painel do Althea passa a mostrar o servidor como **online**.

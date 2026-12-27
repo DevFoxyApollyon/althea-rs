@@ -42,6 +42,7 @@ mod ranking_diario;
 mod registro_erros;
 mod reivindicacao;
 mod retencao;
+mod saude;
 mod saude_banco;
 #[allow(
     dead_code,
@@ -297,7 +298,10 @@ async fn main() -> ExitCode {
         pasta,
     ));
     site::iniciar(&estado_site);
-    let app = althea_api::com_rastreio(site::app(estado_site, althea_api::rotas_api(gm)));
+    let app = althea_api::com_rastreio(site::app(
+        estado_site,
+        althea_api::rotas_api_com_saude(gm, saude::rota(dados)),
+    ));
     let servidor = axum::serve(
         ouvinte,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -448,7 +452,7 @@ async fn eventos(
             aviso_reivindicacao::iniciar(ctx.clone(), dados);
             saude_banco::iniciar(ctx.clone(), dados);
             memoria::iniciar(dados);
-            batimento::iniciar(dados);
+            batimento::iniciar(ctx.clone(), dados);
             // Os nomes dos servidores chegam logo depois do Ready (no cache): o resumo espera um
             // pouco para listar cada um pelo nome.
             let ids: Vec<serenity::GuildId> = data_about_bot.guilds.iter().map(|g| g.id).collect();

@@ -15,3 +15,6 @@ pub mod limpeza_pc;
 pub mod organizacao;
 pub mod punicao;
 pub mod troca;
+
+#[cfg(test)]
+mod teste_gamemode;

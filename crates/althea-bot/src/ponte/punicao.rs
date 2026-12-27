@@ -828,6 +828,21 @@ async fn enviar(
     servidor: &Document,
     staff: &Quem,
 ) -> Result<Envio, String> {
+    let envio = criar_pedidos(dados, punicao, alvos, servidor, staff).await?;
+    if let Ok(pid) = punicao.get_object_id("_id") {
+        atualizar_mensagem_gm(ctx, dados, pid).await;
+    }
+    Ok(envio)
+}
+
+/// A parte do envio que não usa o Discord: confere, toma a punição e cria os pedidos.
+pub(super) async fn criar_pedidos(
+    dados: &Dados,
+    punicao: &Document,
+    alvos: &[Document],
+    servidor: &Document,
+    staff: &Quem,
+) -> Result<Envio, String> {
     let guild = txt(punicao, "guildId");
     let pid = punicao
         .get_object_id("_id")
@@ -975,15 +990,16 @@ async fn enviar(
                 doc! { "$set": { "status": "cancelado" } },
             )
             .await;
+        // Os pedidos técnicos da troca (consulta e desban) têm punicaoId próprio.
         let desbans: Vec<Bson> = lista
             .iter()
-            .filter(|d| d.get_bool("troca").unwrap_or(false) && txt(d, "tipo") == "desbanir")
+            .filter(|d| d.get_bool("troca").unwrap_or(false) && txt(d, "tipo") != "ban")
             .filter_map(|d| d.get("_id").cloned())
             .collect();
         if !desbans.is_empty() {
             let _ = pedidos_col
                 .update_many(
-                    doc! { "_id": { "$in": desbans }, "status": "aprovado" },
+                    doc! { "_id": { "$in": desbans }, "status": { "$in": ["aprovado", "aguardando"] } },
                     doc! { "$set": { "status": "cancelado" } },
                 )
                 .await;
@@ -1005,7 +1021,6 @@ async fn enviar(
         doc! { "alvos": montados.len() as i64, "teste": limites.modo_teste },
     )
     .await;
-    atualizar_mensagem_gm(ctx, dados, pid).await;
     Ok(Envio {
         pedidos: montados.len(),
         teste: limites.modo_teste,
@@ -1552,14 +1567,27 @@ pub async fn cancelar_gm(
     };
     for ban in esperando {
         let desban = pedidos
-            .update_one(
-                doc! { "_id": ban.get("esperaPedidoId").cloned().unwrap_or(Bson::Null), "status": "aprovado" },
+            .find_one_and_update(
+                doc! {
+                    "_id": ban.get("esperaPedidoId").cloned().unwrap_or(Bson::Null),
+                    "status": { "$in": ["aprovado", "aguardando"] },
+                },
                 doc! { "$set": { "status": "cancelado" } },
             )
             .await
-            .map(|r| r.modified_count)
-            .unwrap_or(0);
-        if desban > 0 {
+            .ok()
+            .flatten();
+        if let Some(desban) = desban {
+            // A consulta que saía antes do desban não é mais precisa.
+            let _ = pedidos
+                .update_one(
+                    doc! {
+                        "_id": desban.get("esperaPedidoId").cloned().unwrap_or(Bson::Null),
+                        "tipo": "consultar", "status": "aprovado",
+                    },
+                    doc! { "$set": { "status": "cancelado" } },
+                )
+                .await;
             cancelados += pedidos
                 .update_one(
                     doc! { "_id": ban.get("_id").cloned().unwrap_or(Bson::Null), "status": "aguardando" },

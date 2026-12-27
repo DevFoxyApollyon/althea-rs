@@ -47,7 +47,7 @@ const PRAZOS_EM_DIAS: &[(&str, i64)] = &[
     ("rascunhodenuncias", 15),
     ("pontepunicoes", 45),
     ("ponteusos", 90),
-    ("pontepedidosgm", 90),
+    ("pontepedidosgm", 30),
     ("ponteeventosgm", 7),
     ("denunciastaffs", 4),
 ];
@@ -287,6 +287,7 @@ mod testes {
             |c: &str| (validade(c, agora).expect("prazo").timestamp_millis() - agora) / DIA_MS;
         assert_eq!(dia("ponteusos"), 90);
         assert_eq!(dia("loginsites"), 30);
+        assert_eq!(dia("pontepedidosgm"), 30);
         assert_eq!(dia("denunciastaffs"), 4);
         assert!(validade("ponteservidores", agora).is_none());
         assert!(validade("denuncias", agora).is_none());

@@ -112,6 +112,18 @@ stock bool:Alt_NomeStaffValido(const s[])
 
 // Copia um texto da gamemode (nick, organização) para dentro do JSON de
 // resposta: o que não for seguro vira "_" e o tamanho é limitado.
+// Motivo de ban para dentro do JSON: mantém "+", vírgula etc. (o Althea separa os motivos por
+// "+"). Aspas, barra invertida, %, controle e acento viram "_".
+stock Alt_MotivoSeguro(saida[], const entrada[], tamanho = sizeof saida)
+{
+	new i = 0, c;
+	for (; i < tamanho - 1 && (c = entrada[i]) != EOS; i++)
+	{
+		saida[i] = (c < ' ' || c > '~' || c == '"' || c == '\\' || c == '%') ? '_' : c;
+	}
+	saida[i] = EOS;
+}
+
 stock Alt_TextoSeguro(saida[], const entrada[], tamanho = sizeof saida)
 {
 	new i = 0, c;

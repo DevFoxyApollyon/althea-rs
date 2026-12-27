@@ -411,6 +411,10 @@ impl Ponte {
             resultado.insert("banido", c.banido);
             resultado.insert("preso", c.preso);
             resultado.insert("avisos", numero(c.avisos));
+            if let Some(dias) = c.dias_ban {
+                resultado.insert("diasBan", numero(dias));
+                resultado.insert("motivoBan", &dados.motivo_ban);
+            }
         }
         let segundos = atual.entregue_em_ms.map_or(Bson::Null, |em| {
             numero(js_round_ms_para_s((agora_ms - em).max(0)))

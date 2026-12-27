@@ -1,6 +1,6 @@
 /*
  *  althea_ponte.inc — Integração Althea (bot de denúncias) ⇄ gamemode
- *  Protocolo gm/v1 · versão do include 1.0.4
+ *  Protocolo gm/v1 · versão do include 1.0.5
  *
  *  O que faz
  *    A gamemode BUSCA no Althea as punições já aprovadas por um responsável
@@ -55,7 +55,7 @@
 #include "althea_sha256"
 #include "althea_util"
 
-#define ALTHEA_VERSAO "1.0.4"
+#define ALTHEA_VERSAO "1.0.5"
 
 // Mensagem padrão quando o ban do pedido soma com um ban que a conta já tinha (1.0.4).
 // Mande antes da mensagem de banimento de sempre (ver Althea_AcumuloDoPedido).
@@ -179,7 +179,9 @@ forward ALTHEA_RES:Althea_Aplicar(const pedido[], ALTHEA_TIPO:tipo, conta, const
 
 // Opcional (o /desbanir do Discord pelo ID da conta usa): a gamemode escreve
 //   public Althea_Consultar(const pedido[], conta, const nick[])
-// e responde com Althea_ConcluirConsulta(pedido, banido, preso, avisos, nome).
+// e responde com Althea_ConcluirConsulta(pedido, banido, preso, avisos, nome, "", 0, diasBan, motivoBan).
+// diasBan e motivoBan (1.0.5) são do ban que está no jogo: o Althea pergunta antes de somar
+// um ban e usa esses valores.
 // Pode devolver ALTHEA_AGUARDAR (consulta ao banco) ou responder lá dentro. Sem
 // essa função, a consulta volta como RECUSADO.
 
@@ -248,8 +250,10 @@ static s_totalAplicadas, s_totalRecusadas;
 // Fila de resultados a enviar (anel).
 static s_resId[ALT_MAX_RESULTADOS][ALT_TAM_ID], ALT_COD:s_resCod[ALT_MAX_RESULTADOS];
 static s_resNome[ALT_MAX_RESULTADOS][25], s_resOrg[ALT_MAX_RESULTADOS][61], s_resConta[ALT_MAX_RESULTADOS];
-// Campos a mais do JSON (só a consulta usa: banido, preso e avisos). Montado aqui dentro.
-static s_resExtra[ALT_MAX_RESULTADOS][48];
+// Campos a mais do JSON (só a consulta usa: banido, preso, avisos, diasBan, motivoBan).
+// Montado aqui dentro.
+#define ALT_TAM_EXTRA (160)
+static s_resExtra[ALT_MAX_RESULTADOS][ALT_TAM_EXTRA];
 static s_resIni, s_resQtd;
 
 // Pedidos esperando Althea_Concluir().
@@ -259,7 +263,7 @@ static s_pendId[ALT_MAX_PENDENTES][ALT_TAM_ID], s_pendDesde[ALT_MAX_PENDENTES];
 static s_memId[ALT_MEMORIA][ALT_TAM_ID], ALT_COD:s_memCod[ALT_MEMORIA], s_memProx;
 
 // Buffers reaproveitados (nada de array grande na pilha a cada chamada).
-static s_caminho[96], s_url[320], s_auth[200], s_corpo[256], s_log[200];
+static s_caminho[96], s_url[320], s_auth[200], s_corpo[448], s_log[200];
 
 // ---------------------------------------------------------------------------
 // Utilidades internas
@@ -420,7 +424,7 @@ static Alt_Enfileirar(const id[], ALT_COD:cod, const nome[], const organizacao[]
 	Alt_TextoSeguro(s_resNome[i], nome, 25);
 	Alt_TextoSeguro(s_resOrg[i], organizacao, 61);
 	s_resConta[i] = (0 <= conta <= 999999999) ? conta : 0;
-	strmid(s_resExtra[i], extra, 0, 47, 48);
+	strmid(s_resExtra[i], extra, 0, ALT_TAM_EXTRA - 1, ALT_TAM_EXTRA);
 	s_resQtd++;
 }
 
@@ -947,7 +951,10 @@ stock bool:Althea_Concluir(const pedido[], ALTHEA_RES:res, const nome[] = "", co
 }
 
 // Resposta da consulta (Althea_Consultar): se a conta está banida, presa e quantos avisos tem.
-stock bool:Althea_ConcluirConsulta(const pedido[], bool:banido, bool:preso, avisos, const nome[] = "", const organizacao[] = "", contaResolvida = 0)
+// diasBan (1.0.5): dias que faltam do ban, arredondados para cima. Conta banida com 0 é ban
+// permanente; conta sem ban, mande 0. Sem informar (-1), o Althea não confia na consulta para
+// somar bans e segue como na 1.0.4. motivoBan: o motivo do ban que está no jogo.
+stock bool:Althea_ConcluirConsulta(const pedido[], bool:banido, bool:preso, avisos, const nome[] = "", const organizacao[] = "", contaResolvida = 0, diasBan = -1, const motivoBan[] = "")
 {
 	new i = Alt_PendenteBuscar(pedido);
 	if (i == -1)
@@ -956,8 +963,15 @@ stock bool:Althea_ConcluirConsulta(const pedido[], bool:banido, bool:preso, avis
 		return false;
 	}
 	s_pendId[i][0] = EOS;
-	static extra[48];
-	format(extra, sizeof extra, ",\"banido\":%d,\"preso\":%d,\"avisos\":%d", banido ? 1 : 0, preso ? 1 : 0, (0 <= avisos <= 99) ? avisos : 0);
+	static extra[ALT_TAM_EXTRA], motivo[61];
+	new avisosOk = (0 <= avisos <= 99) ? avisos : 0;
+	if (0 <= diasBan <= 36500)
+	{
+		Alt_MotivoSeguro(motivo, motivoBan, sizeof motivo);
+		format(extra, sizeof extra, ",\"banido\":%d,\"preso\":%d,\"avisos\":%d,\"diasBan\":%d,\"motivoBan\":\"%s\"",
+			banido ? 1 : 0, preso ? 1 : 0, avisosOk, diasBan, motivo);
+	}
+	else format(extra, sizeof extra, ",\"banido\":%d,\"preso\":%d,\"avisos\":%d", banido ? 1 : 0, preso ? 1 : 0, avisosOk);
 	Alt_Fechar(pedido, ALT_C_OK, nome, organizacao, contaResolvida, extra);
 	return true;
 }

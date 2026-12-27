@@ -20,7 +20,7 @@ use super::punicao::{
     STATUS_FINAIS, atualizar_mensagem_gm, ban_ja_banido, descrever_comando,
     fechar_punicao_se_pronta, item_resultado, ponte_ligada,
 };
-use super::troca::{liberar_depois_do_desban, numero};
+use super::troca::{numero, seguir_troca};
 use crate::estado::Dados;
 
 const INTERVALO: Duration = Duration::from_secs(2);
@@ -332,9 +332,7 @@ pub async fn depois_do_resultado(
     {
         fechar_punicao_se_pronta(ctx, dados, p, Some(conexao)).await;
     }
-    if pedido.get_bool("troca").unwrap_or(false) && txt(pedido, "tipo") == "desbanir" {
-        liberar_depois_do_desban(&dados.banco, pedido).await;
-    }
+    seguir_troca(&dados.banco, pedido, DateTime::now().timestamp_millis()).await;
     if txt(pedido, "tipo") == "consultar" && pedido.get_object_id("verificaPedidoId").is_ok() {
         super::incertos::decidir_depois_da_consulta(ctx, dados, pedido).await;
     }

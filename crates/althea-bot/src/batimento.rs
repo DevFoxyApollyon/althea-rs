@@ -8,12 +8,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use althea_mongo::bson::{Bson, DateTime, Document, doc};
+use poise::serenity_prelude as serenity;
 use serde_json::{Value, json};
 
 use crate::estado::Dados;
 
 const INTERVALO: Duration = Duration::from_secs(60);
 const QUEDAS_GUARDADAS: i32 = 10;
+/// Menor intervalo entre duas DMs de queda ao dono.
+const ENTRE_AVISOS_MS: i64 = 30 * 60 * 1000;
 const COLECAO: &str = "batimentobots";
 
 fn arquivo_saida() -> PathBuf {
@@ -75,6 +78,29 @@ pub fn queda_da_execucao_anterior(
     })
 }
 
+/// Avisa o dono por DM desta queda? No máximo um aviso a cada 30 minutos, para uma sequência
+/// de quedas não virar uma sequência de mensagens.
+fn avisar_da_queda(anterior: Option<&Document>, agora: i64) -> bool {
+    anterior
+        .and_then(|d| d.get_datetime("avisoQuedaEm").ok())
+        .is_none_or(|em| agora - em.timestamp_millis() >= ENTRE_AVISOS_MS)
+}
+
+fn texto_da_queda(em: i64, rss_mb: Option<f64>, atividade: &str) -> String {
+    let mut t = format!(
+        "🔁 **O bot caiu e já voltou.** Parou sem avisar por volta de {} (Brasília).",
+        hora_de_brasilia(em)
+    );
+    if let Some(mb) = rss_mb {
+        t.push_str(&format!("\nMemória na hora: {mb:.0} MB."));
+    }
+    if !atividade.is_empty() {
+        t.push_str(&format!("\nFazendo: {atividade}."));
+    }
+    t.push_str("\nSe alguém reiniciou ou subiu o bot pelo painel nessa hora, foi isso.");
+    t
+}
+
 fn rss(dados: &Dados) -> i64 {
     i64::try_from(crate::memoria::rss_mb(dados)).unwrap_or(0)
 }
@@ -106,7 +132,7 @@ fn hora_de_brasilia(ms: i64) -> String {
     )
 }
 
-pub fn iniciar(dados: &'static Dados) {
+pub fn iniciar(ctx: serenity::Context, dados: &'static Dados) {
     static INICIADO: std::sync::Once = std::sync::Once::new();
     INICIADO.call_once(|| {
         tokio::spawn(async move {
@@ -134,15 +160,36 @@ pub fn iniciar(dados: &'static Dados) {
                 );
             }
             let agora = DateTime::now();
+            let aviso = queda
+                .as_ref()
+                .filter(|_| avisar_da_queda(anterior.as_ref(), agora.timestamp_millis()))
+                .map(|q| {
+                    let rss_q = match q.get("rssMb") {
+                        Some(Bson::Int32(n)) => Some(f64::from(*n)),
+                        Some(Bson::Int64(n)) => Some(*n as f64),
+                        Some(Bson::Double(n)) => Some(*n),
+                        _ => None,
+                    };
+                    let em = q.get_datetime("em").map_or(0, |d| d.timestamp_millis());
+                    texto_da_queda(em, rss_q, q.get_str("atividade").unwrap_or(""))
+                });
             let mut atualizacao = doc! { "$set": {
                 "iniciadoEm": agora, "vivoEm": agora, "encerradoEm": Bson::Null, "motivoSaida": "",
                 "rssMb": rss(dados), "atividade": "",
             } };
+            if aviso.is_some()
+                && let Ok(set) = atualizacao.get_document_mut("$set")
+            {
+                set.insert("avisoQuedaEm", agora);
+            }
             if let Some(q) = queda {
                 atualizacao.insert("$push", doc! { "quedas": { "$each": [q], "$slice": -QUEDAS_GUARDADAS } });
             }
             if let Err(erro) = col.update_one(doc! { "_id": "bot" }, atualizacao).upsert(true).await {
                 tracing::warn!("Batimento: não foi possível gravar: {erro}");
+            }
+            if let Some(texto) = aviso {
+                crate::ponte::alertas::avisar_dono(&ctx, dados, &texto).await;
             }
             crate::agendador::agendar("batimento", INTERVALO, None, move || async move {
                 let _ = bater(dados).await;
@@ -214,6 +261,22 @@ mod testes {
         let limpa = doc! { "vivoEm": vivo, "encerradoEm": DateTime::from_millis(1_000_500) };
         assert!(queda_da_execucao_anterior(Some(&limpa), None).is_none());
         assert!(queda_da_execucao_anterior(None, None).is_none());
+    }
+
+    #[test]
+    fn aviso_da_queda_ao_dono() {
+        let agora = 1_767_236_400_000;
+        assert!(avisar_da_queda(None, agora));
+        assert!(avisar_da_queda(
+            Some(&doc! { "vivoEm": DateTime::from_millis(1) }),
+            agora
+        ));
+        let ha = |ms: i64| doc! { "avisoQuedaEm": DateTime::from_millis(agora - ms) };
+        assert!(!avisar_da_queda(Some(&ha(ENTRE_AVISOS_MS - 1)), agora));
+        assert!(avisar_da_queda(Some(&ha(ENTRE_AVISOS_MS)), agora));
+        let t = texto_da_queda(agora, Some(900.0), "backup");
+        assert!(t.contains("01/01/2026, 00:00:00") && t.contains("900 MB") && t.contains("backup"));
+        assert!(!texto_da_queda(agora, None, "").contains("Memória"));
     }
 
     #[test]

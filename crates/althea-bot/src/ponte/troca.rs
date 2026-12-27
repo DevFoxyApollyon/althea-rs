@@ -3,6 +3,11 @@
 //! Conta com ban do bot ainda valendo: em vez de pedir para a gamemode somar (que mantém o
 //! motivo antigo), o bot manda desbanir e o ban novo espera ("aguardando") o desban, com os
 //! dias que faltavam + os novos e o motivo juntado. Se o desban falhar, sai o ban de antes.
+//!
+//! Com a include 1.0.5 ou mais nova há um passo antes: uma consulta pergunta à gamemode como
+//! a conta está. O desban espera a consulta e o ban espera o desban. Vale o que o jogo diz
+//! (dias e motivo do ban que está lá), não o que o bot lembra: um ADM pode ter desbanido e
+//! banido de novo por conta própria.
 
 use althea_mongo::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
 use futures_util::TryStreamExt as _;
@@ -16,8 +21,8 @@ use crate::banco::Banco;
 
 pub const DIA_MS: i64 = 24 * 60 * 60 * 1000;
 pub const MOTIVO_DESBAN: &str = "Troca de motivo do ban";
-/// Desban sem resposta por mais disto: o ban sai do jeito antigo.
-pub const ESPERA_MAXIMA_MS: i64 = 15 * 60 * 1000;
+/// Primeira include que informa os dias e o motivo do ban na consulta.
+const INCLUDE_COM_DIAS: [u64; 3] = [1, 0, 5];
 /// Origem do desban (campo `origem` do pedido). O que o bot faz para trocar um ban não é
 /// um desban de verdade; o do `/desbanir` (e do site) é.
 pub const ORIGEM_TROCA: &str = "BOT_BAN_REPLACEMENT";
@@ -192,8 +197,46 @@ pub fn pedido_de_desban(ban: &Document, id: ObjectId) -> Document {
     }
 }
 
+/// A versão da include ("1.0.5") já informa os dias do ban na consulta?
+fn include_informa_dias(versao: &str) -> bool {
+    let partes: Option<Vec<u64>> = versao.split('.').map(|p| p.parse().ok()).collect();
+    partes.is_some_and(|p| p.len() == 3 && p.as_slice() >= INCLUDE_COM_DIAS.as_slice())
+}
+
+/// Alguma gamemode ativa do servidor responde a consulta com os dias. Se o pedido cair numa
+/// antiga, a resposta vem sem os dias e a troca segue como antes.
+async fn consulta_antes(banco: &Banco, guild_id: &str) -> bool {
+    let Some(col) = banco.secundaria("ponteconexoesgm") else {
+        return false;
+    };
+    let Ok(cursor) = col
+        .find(doc! { "guildId": guild_id, "status": "ativa", "pausada": { "$ne": true } })
+        .projection(doc! { "versaoInclude": 1 })
+        .await
+    else {
+        return false;
+    };
+    let conexoes: Vec<Document> = cursor.try_collect().await.unwrap_or_default();
+    conexoes
+        .iter()
+        .any(|c| include_informa_dias(c.get_str("versaoInclude").unwrap_or_default()))
+}
+
+/// A consulta que sai antes do desban (dois milissegundos antes do ban na fila).
+fn pedido_de_consulta(ban: &Document, id: ObjectId) -> Document {
+    let mut c = pedido_de_desban(ban, id);
+    let criado = ms(ban.get("criadoEm")).unwrap_or_else(|| DateTime::now().timestamp_millis());
+    c.insert("tipo", "consultar");
+    c.insert(
+        "motivo",
+        motivo_para_gamemode(&motivo_com_sufixo("CONSULTA")),
+    );
+    c.insert("criadoEm", DateTime::from_millis(criado - 2));
+    c
+}
+
 /// `prepararTrocas`: para cada ban em conta com ban ativo do bot, um desbanir antes e o ban
-/// esperando por ele.
+/// esperando por ele. Com a include 1.0.5, uma consulta antes do desban.
 pub async fn preparar_trocas(
     banco: &Banco,
     pedidos: Vec<Document>,
@@ -225,7 +268,14 @@ pub async fn preparar_trocas(
             continue;
         };
         let id_desban = ObjectId::new();
-        saida.push(pedido_de_desban(&p, id_desban));
+        let mut desban = pedido_de_desban(&p, id_desban);
+        if consulta_antes(banco, &guild).await {
+            let id_consulta = ObjectId::new();
+            saida.push(pedido_de_consulta(&p, id_consulta));
+            desban.insert("status", "aguardando");
+            desban.insert("esperaPedidoId", id_consulta);
+        }
+        saida.push(desban);
         let motivo = p.get_str("motivo").unwrap_or_default().to_owned();
         let somar = p.get_bool("somar").unwrap_or(true);
         let mut ban = p;
@@ -254,6 +304,8 @@ pub async fn preparar_trocas(
         ban.insert("status", "aguardando");
         ban.insert("troca", true);
         ban.insert("esperaPedidoId", id_desban);
+        // Limite de dias do servidor, para refazer a conta com a resposta da consulta.
+        ban.insert("trocaMaxDias", max);
         ban.insert(
             "seDesbanirFalhar",
             doc! { "tempo": tempo, "somar": somar, "motivo": motivo },
@@ -454,15 +506,164 @@ pub async fn liberar_depois_do_desban(banco: &Banco, desban: &Document) -> u64 {
     liberar(banco, doc! { "esperaPedidoId": id }, desfecho).await
 }
 
-/// `liberarEsperasVencidas` (a cada 30 s): ban esperando um desban incerto, cancelado ou
-/// velho sai do jeito antigo.
+/// O que a consulta feita antes do desban disse da conta.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BanNoJogo {
+    /// Sem resposta que sirva (gamemode antiga, recusa, erro): segue como antes da consulta.
+    Desconhecido,
+    NaoBanido,
+    Permanente,
+    Dias {
+        dias: i64,
+        motivo: String,
+    },
+}
+
+/// Lê a resposta. Só vale com os dias: uma `Althea_Consultar` de enfeite, que responde
+/// sempre "não banido", não informa os dias e não pode apagar o acúmulo.
+pub fn ban_no_jogo(consulta: &Document) -> BanNoJogo {
+    if consulta.get_str("status").unwrap_or_default() != "aplicada" {
+        return BanNoJogo::Desconhecido;
+    }
+    let Ok(r) = consulta.get_document("resultado") else {
+        return BanNoJogo::Desconhecido;
+    };
+    let (Ok(banido), Some(Bson::Int32(_) | Bson::Int64(_))) =
+        (r.get_bool("banido"), r.get("diasBan"))
+    else {
+        return BanNoJogo::Desconhecido;
+    };
+    match (banido, numero(r, "diasBan")) {
+        (false, _) => BanNoJogo::NaoBanido,
+        (true, 0) => BanNoJogo::Permanente,
+        (true, dias) => BanNoJogo::Dias {
+            dias,
+            motivo: r.get_str("motivoBan").unwrap_or_default().to_owned(),
+        },
+    }
+}
+
+/// O ban com a conta refeita pelo que está no jogo. `None`: passa do limite de dias do
+/// servidor (a gamemode decide, como no envio).
+fn conta_refeita(ban: &Document, dias: i64, motivo_no_jogo: &str) -> Option<Document> {
+    let novo = numero(ban, "tempoNovo");
+    let motivo_novo = ban
+        .get_document("seDesbanirFalhar")
+        .ok()
+        .and_then(|f| f.get_str("motivo").ok())
+        .unwrap_or_default();
+    // Sem o motivo do jogo: o que o bot lembra só vale se o ban ainda parece o mesmo.
+    let anterior = if !motivo_no_jogo.is_empty() {
+        motivo_no_jogo
+    } else if novo == 0 || (dias - numero(ban, "tempoAnterior")).abs() <= 1 {
+        ban.get_str("motivoAnterior").unwrap_or_default()
+    } else {
+        ""
+    };
+    let motivo = juntar_motivos(anterior, motivo_novo);
+    if novo == 0 {
+        return Some(doc! { "motivo": motivo, "motivoAnterior": anterior });
+    }
+    if dias + novo > numero(ban, "trocaMaxDias") {
+        return None;
+    }
+    Some(doc! {
+        "tempo": dias + novo, "tempoAnterior": dias,
+        "motivo": motivo, "motivoAnterior": anterior,
+    })
+}
+
+/// Consulta da troca respondida (ou perdida): decide o desban que esperava por ela. Pode
+/// rodar de novo sem efeito dobrado: só mexe no que ainda está "aguardando".
+pub async fn decidir_pela_consulta(banco: &Banco, consulta: &Document, agora: i64) -> u64 {
+    let status = consulta.get_str("status").unwrap_or_default();
+    if !FINAIS.contains(&status) && status != "incerto" {
+        return 0;
+    }
+    let (Some(col), Ok(id)) = (
+        banco.secundaria("pontepedidosgm"),
+        consulta.get_object_id("_id"),
+    ) else {
+        return 0;
+    };
+    let Ok(Some(desban)) = col
+        .find_one(doc! { "esperaPedidoId": id, "tipo": "desbanir", "status": "aguardando" })
+        .await
+    else {
+        return 0;
+    };
+    let Ok(id_desban) = desban.get_object_id("_id") else {
+        return 0;
+    };
+    let espera_o_desban =
+        doc! { "esperaPedidoId": id_desban, "tipo": "ban", "status": "aguardando" };
+    let mudanca = match ban_no_jogo(consulta) {
+        BanNoJogo::Desconhecido => doc! { "status": "aprovado" },
+        // O mesmo registro de quando a gamemode recusa o desban: encerra o ban antigo.
+        BanNoJogo::NaoBanido => doc! {
+            "status": "recusada", "codigo": "NAO_BANIDO",
+            "respondidoEm": DateTime::from_millis(agora),
+        },
+        // Permanente no jogo não é desbanido pelo bot: a gamemode responde ao ban novo.
+        BanNoJogo::Permanente => doc! { "status": "cancelado", "codigo": "BAN_PERMANENTE" },
+        BanNoJogo::Dias { dias, motivo } => {
+            let Ok(Some(ban)) = col.find_one(espera_o_desban.clone()).await else {
+                return 0;
+            };
+            match conta_refeita(&ban, dias, &motivo) {
+                // O ban muda antes: se cair no meio, o desban ainda espera e isto roda de novo.
+                Some(set) => {
+                    if col
+                        .update_one(espera_o_desban, doc! { "$set": set })
+                        .await
+                        .is_err()
+                    {
+                        return 0;
+                    }
+                    doc! { "status": "aprovado" }
+                }
+                None => doc! { "status": "cancelado", "codigo": "LIMITE_DIAS" },
+            }
+        }
+    };
+    let atualizado = col
+        .find_one_and_update(
+            doc! { "_id": id_desban, "status": "aguardando" },
+            doc! { "$set": mudanca },
+        )
+        .return_document(mongodb::options::ReturnDocument::After)
+        .await
+        .ok()
+        .flatten();
+    match atualizado {
+        Some(d) => 1 + liberar_depois_do_desban(banco, &d).await,
+        None => 0,
+    }
+}
+
+/// Resposta de um pedido técnico da troca (consulta ou desban): solta o próximo passo.
+pub async fn seguir_troca(banco: &Banco, pedido: &Document, agora: i64) -> u64 {
+    if !pedido.get_bool("troca").unwrap_or(false) {
+        return 0;
+    }
+    match pedido.get_str("tipo").unwrap_or_default() {
+        "consultar" => decidir_pela_consulta(banco, pedido, agora).await,
+        "desbanir" => liberar_depois_do_desban(banco, pedido).await,
+        _ => 0,
+    }
+}
+
+/// `liberarEsperasVencidas` (a cada 30 s): segue a troca cuja resposta se perdeu. Ban com o
+/// desban incerto, cancelado ou apagado sai do jeito antigo. Enquanto o desban está na fila
+/// ou com a gamemode, o ban espera (antes saía em 15 min, e com a gamemode fora do ar o
+/// desban ia depois e o tempo antigo se perdia).
 pub async fn liberar_esperas_vencidas(banco: &Banco, agora: i64) -> u64 {
     let Some(col) = banco.secundaria("pontepedidosgm") else {
         return 0;
     };
     let Ok(cursor) = col
         .find(doc! { "status": "aguardando" })
-        .projection(doc! { "esperaPedidoId": 1, "criadoEm": 1 })
+        .projection(doc! { "esperaPedidoId": 1, "tipo": 1 })
         .await
     else {
         return 0;
@@ -470,13 +671,29 @@ pub async fn liberar_esperas_vencidas(banco: &Banco, agora: i64) -> u64 {
     let esperando: Vec<Document> = cursor.try_collect().await.unwrap_or_default();
     let mut liberados = 0;
     for ban in esperando {
+        if ban.get_str("tipo").unwrap_or_default() == "desbanir" {
+            // Desban esperando a consulta.
+            let id = ban.get("esperaPedidoId").cloned().unwrap_or(Bson::Null);
+            match col.find_one(doc! { "_id": id.clone() }).await {
+                Ok(Some(c)) => liberados += decidir_pela_consulta(banco, &c, agora).await,
+                Ok(None) => {
+                    let perdida = doc! { "_id": id, "status": "erro" };
+                    liberados += decidir_pela_consulta(banco, &perdida, agora).await;
+                }
+                Err(_) => {}
+            }
+            continue;
+        }
         let desban = match ban.get_object_id("esperaPedidoId") {
-            Ok(id) => col
+            Ok(id) => match col
                 .find_one(doc! { "_id": id })
                 .projection(doc! { "status": 1, "codigo": 1, "tipo": 1, "troca": 1 })
                 .await
-                .ok()
-                .flatten(),
+            {
+                Ok(d) => d,
+                // Banco falhou: não é um desban perdido, confere no próximo ciclo.
+                Err(_) => continue,
+            },
             Err(_) => None,
         };
         let status = desban
@@ -489,8 +706,7 @@ pub async fn liberar_esperas_vencidas(banco: &Banco, agora: i64) -> u64 {
             liberados += liberar_depois_do_desban(banco, d).await;
             continue;
         }
-        let velho = agora - ms(ban.get("criadoEm")).unwrap_or(0) > ESPERA_MAXIMA_MS;
-        if (desban.is_none() || status == "incerto" || velho)
+        if (desban.is_none() || status == "incerto")
             && let Ok(id) = ban.get_object_id("_id")
         {
             liberados += liberar(banco, doc! { "_id": id }, Desfecho::Falhou).await;

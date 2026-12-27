@@ -9,7 +9,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::{Json, Router, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    http::StatusCode,
+    routing::{MethodRouter, get},
+};
 use serde::Serialize;
 use tower_http::{
     limit::RequestBodyLimitLayer, services::ServeDir, timeout::TimeoutLayer, trace::TraceLayer,
@@ -69,7 +73,13 @@ pub fn app_com_site(gm: Option<Arc<gm::EstadoGm>>, site: Option<&Path>) -> Route
 /// Só a saúde e a API da gamemode, com os limites delas (corpo e prazo), sem rota para o
 /// resto: o app único (`althea-bot`) junta estas rotas às do site.
 pub fn rotas_api(gm: Option<Arc<gm::EstadoGm>>) -> Router {
-    let mut rotas = Router::new().route("/saude", get(saude));
+    rotas_api_com_saude(gm, get(saude))
+}
+
+/// Igual a [`rotas_api`], com a rota `/saude` de quem chama: o app único responde também
+/// pelo Discord, pelos bancos e pela fila.
+pub fn rotas_api_com_saude(gm: Option<Arc<gm::EstadoGm>>, saude: MethodRouter) -> Router {
+    let mut rotas = Router::new().route("/saude", saude);
     if let Some(estado) = gm {
         rotas = rotas.nest("/ponte/gm/v1", gm::rotas(estado));
     }

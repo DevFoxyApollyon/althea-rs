@@ -257,9 +257,34 @@ forward ALTHEA_RES:Althea_Consultar(const pedido[], conta, const nick[]);
 public ALTHEA_RES:Althea_Consultar(const pedido[], conta, const nick[])
 {
 	#pragma unused nick
-	// Ex.: SELECT banido, preso, avisos, nome FROM contas WHERE id = conta (assíncrono)
-	// e, no callback: Althea_ConcluirConsulta(pedido, banido, preso, avisos, nome);
-	#pragma unused conta
-	Althea_ConcluirConsulta(pedido, false, false, 0, "");
-	return ALTHEA_OK;
+	// TROQUE: tabela e colunas da gamemode. "ban_ate" é o unix time do fim do ban
+	// (0 = não banida, -1 = permanente). Os dias são arredondados para cima.
+	// NUNCA responda valores fixos: o Althea usa a resposta para somar os bans.
+	static q[256];
+	mysql_format(g_SQL, q, sizeof q,
+		"SELECT nome, avisos, preso, (ban_ate = -1 OR ban_ate > UNIX_TIMESTAMP()) AS banido, IF(ban_ate > UNIX_TIMESTAMP(), CEIL((ban_ate - UNIX_TIMESTAMP()) / 86400), 0) AS dias, ban_motivo FROM contas WHERE id = %d LIMIT 1",
+		conta);
+	mysql_tquery(g_SQL, q, "Ex_ContaConsultada", "sd", pedido, conta);
+	return ALTHEA_AGUARDAR;
+}
+
+forward Ex_ContaConsultada(const pedido[], conta);
+public Ex_ContaConsultada(const pedido[], conta)
+{
+	// Todo caminho responde: com erro, Althea_Concluir; com a conta, Althea_ConcluirConsulta.
+	if (mysql_errno(g_SQL) != 0) return Althea_Concluir(pedido, ALTHEA_ERRO);
+
+	new linhas;
+	cache_get_row_count(linhas);
+	if (linhas == 0) return Althea_Concluir(pedido, ALTHEA_CONTA_INEXISTENTE);
+
+	new avisos, preso, banido, dias;
+	static nome[25], motivoBan[61];
+	cache_get_value_name(0, "nome", nome);
+	cache_get_value_name(0, "ban_motivo", motivoBan);
+	cache_get_value_name_int(0, "avisos", avisos);
+	cache_get_value_name_int(0, "preso", preso);
+	cache_get_value_name_int(0, "banido", banido);
+	cache_get_value_name_int(0, "dias", dias);
+	return Althea_ConcluirConsulta(pedido, banido != 0, preso != 0, avisos, nome, "", conta, dias, motivoBan);
 }

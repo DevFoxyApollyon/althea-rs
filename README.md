@@ -96,18 +96,20 @@ Proteções:
 - **Troca de motivo do ban:** desbane e bane de novo com o tempo que resta + o novo e os
   motivos juntos. Se a gamemode diz que a conta já não está banida (ADM desbaniu no jogo), vai
   só a punição nova. Detalhes em [`docs/ALTHEA_2.0_BLOCOS.md`](docs/ALTHEA_2.0_BLOCOS.md).
-- **Alertas:** avisos no Discord quando a gamemode tem problema (`ponte/alertas.rs`).
+- **Alertas:** avisos no Discord quando a gamemode tem problema (`ponte/alertas.rs`), e DM ao
+  dono com ela fora do ar há 30 minutos.
 
 ### Trabalho em segundo plano
 
 Os jobs ficam no agendador (`agendador.rs`), que mostra cada um no `/status`:
 - **Denúncias:** auto-finalizador, aviso de reivindicação e análise automática.
 - **Banco:**
-  - backup diário do banco principal (GridFS `backups`, guarda 7);
+  - backup diário do banco principal (GridFS `backups`, guarda 7), relido inteiro depois de
+    subir: cópia que não abre conta como falha;
   - saúde do banco (avisa se cair por mais de 60 s);
   - prazos de cada coleção, aplicados ao ligar.
 - **Bot:**
-  - batimento: avisa quando a execução anterior caiu;
+  - batimento: avisa no log e por DM ao dono quando a execução anterior caiu;
   - limites de memória: sai sozinho com 2600 MB depois de 5 minutos no ar;
   - limpeza de espelhos dos tópicos;
   - registro dos erros recentes para a tela Saúde.
@@ -159,6 +161,10 @@ Saúde do app:
 ```powershell
 curl http://localhost:8080/saude
 ```
+
+Responde 200 com tudo no ar e 503 com o Discord ou um banco fora. O corpo traz `discord`,
+`bancos` e `fila` (pedidos esperando a gamemode, minutos do mais antigo e incertos). É pública e
+serve para um monitor externo.
 
 ## Variáveis de ambiente
 
@@ -312,9 +318,11 @@ repasse pelo Node). Ele não é necessário para a troca.
 - **`/admin` com a conta do dono.** O teste automático cobre um usuário liberado, não o dono.
 
 **ALTHEA 2.0 (dez/2026), com o dono:**
-- Testar a include 1.0.4 (`gamemode/`, zip `althea_gamemode_v1.0.4.zip`; já compila no CI)
-  no servidor de teste e passar para as gamemodes: ela mostra a mensagem de acúmulo ao jogador.
-- Autorizar (ou não) a retenção de 30 dias nos pedidos.
+- Testar a include 1.0.5 (`gamemode/`, zip `althea_gamemode_v1.0.5.zip`; já compila no CI)
+  no servidor de teste e passar para as gamemodes. Ela mostra a mensagem de acúmulo ao jogador
+  e, com a `Althea_Consultar` respondendo dados reais, faz o bot somar sobre o ban que está no
+  jogo.
+- Pôr um monitor externo em `<endereço do site>/saude`.
 - Ligar `ALTHEA_REGISTRAR_COMANDOS=1` em uma subida para o `/owner` aparecer.
 
 **Para depois da troca:**

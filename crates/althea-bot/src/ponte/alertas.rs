@@ -20,6 +20,8 @@ use super::troca::numero;
 use crate::estado::Dados;
 
 const OFFLINE_MS: i64 = 5 * 60 * 1000;
+/// Fora do ar há mais disto: além do Log Admin, uma DM ao dono do bot.
+const OFFLINE_DM_MS: i64 = 30 * 60 * 1000;
 const INTERVALO: Duration = Duration::from_secs(60);
 /// PAUSADO há mais disto: aviso no Log Admin (a include 1.0.2 retoma sozinha em 5 min).
 const PAUSA_LONGA_MS: i64 = 15 * 60 * 1000;
@@ -92,7 +94,7 @@ async fn enviar_no_canal(ctx: &Context, dados: &Dados, guild: &str, e: Value) ->
 }
 
 /// `avisarDono`: DM ao `OWNER_DISCORD_ID` (respeita a pausa de DMs).
-async fn avisar_dono(ctx: &Context, dados: &Dados, texto: &str) -> bool {
+pub async fn avisar_dono(ctx: &Context, dados: &Dados, texto: &str) -> bool {
     let Some(dono) = std::env::var("OWNER_DISCORD_ID")
         .ok()
         .and_then(|d| d.trim().parse::<u64>().ok())
@@ -436,6 +438,12 @@ async fn ultima_recusa(dados: &Dados, conexao: &str, desde: DateTime) -> Option<
     ))
 }
 
+/// Hora da DM ao dono: 30 min sem buscar, uma vez por queda. Com o bot ligado há menos de
+/// 5 min não vale: quem estava fora era o bot.
+fn dm_de_offline(parada: i64, ja_enviada: bool, ligado_ha: i64) -> bool {
+    parada >= OFFLINE_DM_MS && !ja_enviada && ligado_ha >= OFFLINE_MS
+}
+
 /// `conferirGamemodes`: credencial ativa 5 min sem buscar pedidos avisa uma vez; quando
 /// volta, avisa que voltou. A marca fica no banco (`alertaOfflineEm`).
 async fn conferir_gamemodes(ctx: &Context, dados: &Dados, agora: i64, inicio_do_bot: i64) {
@@ -484,6 +492,40 @@ async fn conferir_gamemodes(ctx: &Context, dados: &Dados, agora: i64, inicio_do_
         let nome = txt(&c, "nome");
         let alerta = c.get_datetime("alertaOfflineEm").ok().copied();
         let id = c.get("_id").cloned().unwrap_or(Bson::Null);
+        let dm_enviada = matches!(c.get("dmOfflineEm"), Some(Bson::DateTime(_)));
+        if dm_de_offline(parada, dm_enviada, agora - inicio_do_bot) {
+            // Marca antes de mandar: DM fechada não vira uma tentativa por minuto.
+            let marcada = conexoes
+                .update_one(
+                    doc! { "_id": id.clone(), "dmOfflineEm": Bson::Null },
+                    doc! { "$set": { "dmOfflineEm": DateTime::from_millis(agora) } },
+                )
+                .await
+                .is_ok_and(|r| r.modified_count > 0);
+            if marcada {
+                let texto = format!(
+                    "🔌 A gamemode **{nome}** ({}) está fora do ar há **{} min**. As punições aceitas esperam na fila até ela voltar.",
+                    nome_da_guild(ctx, &guild),
+                    minutos(parada)
+                );
+                avisar_dono(ctx, dados, &texto).await;
+            }
+        } else if dm_enviada && parada < OFFLINE_MS {
+            let desmarcada = conexoes
+                .update_one(
+                    doc! { "_id": id.clone(), "dmOfflineEm": { "$ne": Bson::Null } },
+                    doc! { "$set": { "dmOfflineEm": Bson::Null } },
+                )
+                .await
+                .is_ok_and(|r| r.modified_count > 0);
+            if desmarcada {
+                let texto = format!(
+                    "✅ A gamemode **{nome}** ({}) voltou.",
+                    nome_da_guild(ctx, &guild)
+                );
+                avisar_dono(ctx, dados, &texto).await;
+            }
+        }
         // Bot recém-ligado: as gamemodes ficaram sem buscar porque o BOT estava fora do ar.
         if parada >= OFFLINE_MS && alerta.is_none() && agora - inicio_do_bot < OFFLINE_MS {
             continue;
@@ -592,6 +634,14 @@ pub fn iniciar(ctx: Context, dados: &'static Dados) {
 mod testes {
     use super::*;
     use althea_mongo::bson::oid::ObjectId;
+
+    #[test]
+    fn dm_uma_vez_depois_de_meia_hora() {
+        assert!(!dm_de_offline(OFFLINE_DM_MS - 1, false, OFFLINE_DM_MS));
+        assert!(dm_de_offline(OFFLINE_DM_MS, false, OFFLINE_DM_MS));
+        assert!(!dm_de_offline(OFFLINE_DM_MS, true, OFFLINE_DM_MS));
+        assert!(!dm_de_offline(OFFLINE_DM_MS * 9, false, OFFLINE_MS - 1));
+    }
 
     #[test]
     fn pausa_longa_avisa_uma_vez_e_volta() {

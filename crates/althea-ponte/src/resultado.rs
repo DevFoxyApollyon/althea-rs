@@ -10,6 +10,9 @@ use crate::status::StatusPedido;
 /// Mais devoluções que isto (sem contar `LIMITE_HORA`) e o pedido vira `erro`.
 pub const MAX_DEVOLUCOES: i64 = 5;
 
+/// Maior número de dias de ban aceito na resposta da consulta (100 anos).
+const MAX_DIAS_BAN: i64 = 36_500;
+
 /// Status que a gamemode pode mandar, com os códigos de cada um.
 const CODIGOS: &[(&str, &[&str])] = &[
     ("aplicada", &["OK", "DUPLICADO"]),
@@ -38,6 +41,9 @@ pub struct SituacaoConta {
     pub banido: bool,
     pub preso: bool,
     pub avisos: i64,
+    /// Dias que faltam do ban no jogo (include 1.0.5): 0 com `banido` é permanente, 0 sem
+    /// `banido` confirma que não há ban. `None`: a gamemode não informou.
+    pub dias_ban: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +55,8 @@ pub struct Resultado {
     /// 0 quando não veio ou é inválida.
     pub conta: i64,
     pub consulta: Option<SituacaoConta>,
+    /// Motivo do ban que está no jogo (consulta, include 1.0.5); vazio quando não veio.
+    pub motivo_ban: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -104,6 +112,10 @@ pub fn ler_resultado(corpo: &Value) -> Result<Resultado, ErroResultado> {
             banido: marcado("banido"),
             preso: marcado("preso"),
             avisos: js_round(avisos).clamp(0.0, 99.0) as i64,
+            dias_ban: campos
+                .get("diasBan")
+                .and_then(Value::as_i64)
+                .filter(|d| (0..=MAX_DIAS_BAN).contains(d)),
         }
     });
     Ok(Resultado {
@@ -112,6 +124,11 @@ pub fn ler_resultado(corpo: &Value) -> Result<Resultado, ErroResultado> {
         nome: js::texto_limpo(campos.get("nome").unwrap_or(&nulo), 40),
         organizacao: organizacao_da_gamemode(campos.get("organizacao").unwrap_or(&nulo)),
         conta,
+        motivo_ban: if consulta.is_some() {
+            js::texto_limpo(campos.get("motivoBan").unwrap_or(&nulo), 60)
+        } else {
+            String::new()
+        },
         consulta,
     })
 }
@@ -267,7 +284,8 @@ mod testes {
             Some(SituacaoConta {
                 banido: true,
                 preso: false,
-                avisos: 3
+                avisos: 3,
+                dias_ban: None
             })
         );
         let r =
@@ -278,7 +296,8 @@ mod testes {
             Some(SituacaoConta {
                 banido: false,
                 preso: true,
-                avisos: 99
+                avisos: 99,
+                dias_ban: None
             })
         );
         let r = ler_resultado(&json!({"status":"aplicada","codigo":"OK","banido":null}))
@@ -288,9 +307,36 @@ mod testes {
             Some(SituacaoConta {
                 banido: false,
                 preso: false,
-                avisos: 0
+                avisos: 0,
+                dias_ban: None
             })
         );
+    }
+
+    /// Include 1.0.5: os dias só valem quando vêm como número inteiro possível.
+    #[test]
+    fn consulta_com_dias_e_motivo() {
+        let ler = |dias: Value| {
+            ler_resultado(&json!({"status":"aplicada","codigo":"OK","banido":1,"preso":0,"diasBan":dias,"motivoBan":"RUSH [DC]"}))
+                .expect("válido")
+        };
+        let r = ler(json!(4));
+        assert_eq!(r.consulta.and_then(|c| c.dias_ban), Some(4));
+        assert_eq!(r.motivo_ban, "RUSH [DC]");
+        assert_eq!(ler(json!(0)).consulta.and_then(|c| c.dias_ban), Some(0));
+        for ruim in [
+            json!(-1),
+            json!(null),
+            json!("4"),
+            json!(2.5),
+            json!(99_999),
+        ] {
+            assert_eq!(ler(ruim).consulta.and_then(|c| c.dias_ban), None);
+        }
+        // Fora da consulta o motivo não é lido.
+        let r = ler_resultado(&json!({"status":"aplicada","codigo":"OK","motivoBan":"x"}))
+            .expect("válido");
+        assert_eq!(r.motivo_ban, "");
     }
 
     #[test]
